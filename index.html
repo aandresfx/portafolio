@@ -356,6 +356,8 @@
         .sess-count { font-weight: 700; font-size: 10px; padding: 1px 6px; border-radius: 10px; background: var(--check-bg); color: var(--text-main); letter-spacing: 0; }
         .tree-system { display: flex; border-bottom: 1px solid var(--border-color); }
         .tree-system:last-child { border-bottom: none; }
+        .tree-system-label, .tree-zone-label { position: relative; cursor: pointer; }
+        .label-color { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
         .tree-system-label { width: 26px; display: flex; align-items: center; justify-content: center; border-right: 1px solid var(--border-color); background: var(--hover-bg); font-weight: bold; font-size: 11px; }
         .tree-zones { display: flex; flex-direction: column; flex: 1; min-width: 0; }
         .tree-zone { display: flex; border-bottom: 1px solid var(--border-color); }
@@ -618,6 +620,58 @@
     </div>
 
     <script>
+        const store = (() => {
+          const cache = new Map();
+          let db = null, pendiente = Promise.resolve(), fallo = null;
+          const abrir = () => new Promise((ok, err) => {
+            const r = indexedDB.open("portafolio", 1);
+            r.onupgradeneeded = () => r.result.createObjectStore("kv");
+            r.onsuccess = () => ok(r.result);
+            r.onerror = () => err(r.error);
+          });
+          const tx = (modo, fn) => new Promise((ok, err) => {
+            const t = db.transaction("kv", modo), req = fn(t.objectStore("kv"));
+            t.oncomplete = () => ok(req && req.result);
+            t.onerror = t.onabort = () => err(t.error);
+          });
+          const encolar = (enDB, enLS) => {
+            pendiente = pendiente.then(() => db ? enDB() : enLS())
+              .catch(e => { fallo = e; console.error("Almacenamiento:", e); });
+          };
+          const ready = (async () => {
+            try {
+              db = await abrir();
+              await new Promise((ok, err) => {
+                const t = db.transaction("kv", "readonly"), c = t.objectStore("kv").openCursor();
+                c.onsuccess = () => { const cur = c.result; if (cur) { cache.set(cur.key, cur.value); cur.continue(); } };
+                t.oncomplete = ok; t.onerror = () => err(t.error);
+              });
+              if (!cache.has("__migrado")) {
+                for (const k of Object.keys(localStorage)) {
+                  if (cache.has(k)) continue;
+                  const v = localStorage.getItem(k);
+                  await tx("readwrite", s => s.put(v, k)); cache.set(k, v);
+                }
+                await tx("readwrite", s => s.put("1", "__migrado")); cache.set("__migrado", "1");
+              }
+              navigator.storage?.persist?.();
+            } catch (e) {
+              console.error("IndexedDB no disponible, se usa localStorage:", e);
+              db = null;
+              try { for (const k of Object.keys(localStorage)) cache.set(k, localStorage.getItem(k)); } catch {}
+            }
+          })();
+          return {
+            ready,
+            getItem: k => (cache.has(k) ? cache.get(k) : null),
+            setItem: (k, v) => { v = String(v); cache.set(k, v); encolar(() => tx("readwrite", s => s.put(v, k)), () => localStorage.setItem(k, v)); },
+            removeItem: k => { cache.delete(k); encolar(() => tx("readwrite", s => s.delete(k)), () => localStorage.removeItem(k)); },
+            flush: async () => { await pendiente; if (fallo) { const e = fallo; fallo = null; throw e; } }
+          };
+        })();
+    </script>
+
+    <script type="text/plain" id="app-src">
         // --- COLUMNAS ---
         const columnasDef = [
             { key: 'visible', label: '👁' },
@@ -647,24 +701,24 @@
             { key: 'actions', label: '' }
         ];
 
-        let columnOrder = JSON.parse(localStorage.getItem('columnOrder')) || ['visible', 'id', 'name', 'platform', 'investor', 'session', 'system', 'zone', 'capital', 'cost', 'risk', 'dailyLimit', 'risk_usd', 'startDate', 'lastActivity', 'modality', 'status', 'actual', 'min', 'max', 'url', 'notes', 'alert', 'news', 'actions'];
+        let columnOrder = JSON.parse(store.getItem('columnOrder')) || ['visible', 'id', 'name', 'platform', 'investor', 'session', 'system', 'zone', 'capital', 'cost', 'risk', 'dailyLimit', 'risk_usd', 'startDate', 'lastActivity', 'modality', 'status', 'actual', 'min', 'max', 'url', 'notes', 'alert', 'news', 'actions'];
         columnOrder = columnOrder.filter(k => columnasDef.find(c => c.key === k));
         columnasDef.forEach(c => { if(!columnOrder.includes(c.key)) columnOrder.push(c.key); });
         
-        let visibleCols = JSON.parse(localStorage.getItem('visibleCols')) || ['visible', 'id', 'name', 'investor', 'session', 'system', 'zone', 'capital', 'risk', 'dailyLimit', 'modality', 'actual', 'alert', 'news', 'actions'];
+        let visibleCols = JSON.parse(store.getItem('visibleCols')) || ['visible', 'id', 'name', 'investor', 'session', 'system', 'zone', 'capital', 'risk', 'dailyLimit', 'modality', 'actual', 'alert', 'news', 'actions'];
 
         // --- ORDEN DE TEXTOS EN GRÁFICO ---
-        let chartLabelsOrder = JSON.parse(localStorage.getItem('chartLabelsOrder')) || [
+        let chartLabelsOrder = JSON.parse(store.getItem('chartLabelsOrder')) || [
             'investor', 'alert', 'name', 'capital', 'cost', 'risk', 'risk_usd', 'status', 'date', 'url', 'notes'
         ];
         
         if (!chartLabelsOrder.includes('modality')) {
             chartLabelsOrder.push('modality');
-            localStorage.setItem('chartLabelsOrder', JSON.stringify(chartLabelsOrder));
+            store.setItem('chartLabelsOrder', JSON.stringify(chartLabelsOrder));
         }
 
         // --- DATOS ---
-        let cuentas = JSON.parse(localStorage.getItem('misCuentasPro')) || [
+        let cuentas = JSON.parse(store.getItem('misCuentasPro')) || [
             { id: "1", visible: true, name: "FTMO", investor: "Andrés", platform: "MT5", session: "Tokio, Londres", system: "1", zone: "A", capital: 100000, cost: -510, risk: 1.25, dailyLimit: -5, startDate: "01/09/2024", lastActivity: "10/11/2026", modality: "Examen", status: "En curso ⏳", actual: -9.4, min: -10, max: 10, notes: "Fase 1/2", url: "", alert: "💻", news: true, dailyActual: 0, dailyOps: [] },
             { id: "2", visible: true, name: "FTMO", investor: "Lucía", platform: "MT5", session: "Londres", system: "2", zone: "B", capital: 25000, cost: -250, risk: 1.25, dailyLimit: -5, startDate: "02/10/2024", lastActivity: "01/11/2026", modality: "Examen", status: "Aprobado ✅", actual: 10.0, min: -10, max: 10, notes: "Fase 1/2", url: "https://www.myfxbook.com", alert: "💻", news: false, dailyActual: 1.5, dailyOps: [1.5] },
             { id: "3", visible: true, name: "Bullfy", investor: "Andrés", platform: "MT4", session: "Nueva York", system: "1", zone: "C", capital: 5000, cost: -100, risk: 1.0, dailyLimit: -4, startDate: "10/10/2026", lastActivity: "20/10/2026", modality: "Mixto", status: "Desaprobado ❌", actual: -3.0, min: -4, max: 8, notes: "Fase Única", url: "", alert: "💻", news: true, dailyActual: -0.5, dailyOps: [-0.5] },
@@ -746,67 +800,69 @@
             });
             if (remove.size) {
                 cuentas = cuentas.filter(c => !remove.has(c));
-                localStorage.setItem('misCuentasPro', JSON.stringify(cuentas));
+                store.setItem('misCuentasPro', JSON.stringify(cuentas));
             }
         })();
 
-        let empresas = JSON.parse(localStorage.getItem('misEmpresas')) || [
+        let empresas = JSON.parse(store.getItem('misEmpresas')) || [
             { name: "FTMO", color: "#3182ce" },
             { name: "Darwinex", color: "#4a5568" },
             { name: "Axi", color: "#e53e3e" },
             { name: "Bullfy", color: "#dd6b20" }
         ];
 
-        let inversores = JSON.parse(localStorage.getItem('misInversores')) || [
+        let inversores = JSON.parse(store.getItem('misInversores')) || [
             { name: "Usuario 1", avatar: "" },
             { name: "Usuario 2", avatar: "" }
         ];
 
-        let modalidades = JSON.parse(localStorage.getItem('misModalidades')) || [
+        let modalidades = JSON.parse(store.getItem('misModalidades')) || [
             { name: "Examen", color: "#2d3748" },
             { name: "Capital propio", color: "#fefcbf" },
             { name: "Mixto", color: "#e9d8fd" }
         ];
 
-        let plataformas = JSON.parse(localStorage.getItem('misPlataformas')) || [
+        let plataformas = JSON.parse(store.getItem('misPlataformas')) || [
             { name: "MT5" }, { name: "MT4" }, { name: "cTrader" }
         ];
 
-        let colores = JSON.parse(localStorage.getItem('misColores')) || { 
+        let colores = JSON.parse(store.getItem('misColores')) || { 
             pos: "#38a169", neg: "#e53e3e", 
             passed: "#a3e635", failed: "#7f1d1d"
         };
 
         // Colores por sesión (se declara aquí arriba porque initUI() lo usa al cargar)
-        let sessionColors = JSON.parse(localStorage.getItem('sessionColors')) || {
+        let sessionColors = JSON.parse(store.getItem('sessionColors')) || {
             "Tokio": "#e53e3e",
             "Londres": "#3182ce",
             "Nueva York": "#38a169"
         };
+        let systemColors = JSON.parse(store.getItem('systemColors')) || {};
+        let zoneColors = JSON.parse(store.getItem('zoneColors')) || {};
 
         // Sesiones minimizadas (se declara aquí arriba porque initUI() lo usa al cargar)
-        let collapsedSessions = JSON.parse(localStorage.getItem('collapsedSessions')) || {};
+        let collapsedSessions = JSON.parse(store.getItem('collapsedSessions')) || {};
 
-        let chartLabels = JSON.parse(localStorage.getItem('chartLabels')) || {
+        let chartLabels = JSON.parse(store.getItem('chartLabels')) || {
             investor: true, name: true, capital: true, cost: true, risk: true, risk_usd: true, status: true, date: true, url: true, notes: true, alert: true, modality: false
         };
         if (chartLabels.modality === undefined) chartLabels.modality = false;
 
         let chartFilters = { year: 'all', company: 'all', investor: 'all', modality: 'all', status: 'all' };
-        let barValueDisplay = localStorage.getItem('barValueDisplay') || 'pct'; 
-        let isDarkMode = localStorage.getItem('darkMode') === 'true';
-        let savedBgImage = localStorage.getItem('bgImage') || 'https://raw.githubusercontent.com/aandresfx/portafolio/982689e9cb64e93a4624b0eaca9f3e0a1b6e6190/Fondo.jpg';
-        let overlayOpacity = parseInt(localStorage.getItem('overlayOpacity') || 50);
-        let barGap = parseInt(localStorage.getItem('barGap') || 25);
-        let chartFontSize = parseInt(localStorage.getItem('chartFontSize') || 11);
+        let barValueDisplay = store.getItem('barValueDisplay') || 'pct'; 
+        let isDarkMode = store.getItem('darkMode') === 'true';
+        let savedBgImage = store.getItem('bgImage') || 'https://raw.githubusercontent.com/aandresfx/portafolio/982689e9cb64e93a4624b0eaca9f3e0a1b6e6190/Fondo.jpg';
+        let overlayOpacity = parseInt(store.getItem('overlayOpacity') || 50);
+        let barGap = parseInt(store.getItem('barGap') || 25);
+        let chartFontSize = parseInt(store.getItem('chartFontSize') || 11);
         
         let currentSort = { key: null, dir: 'asc' };
         let isDraggingColumn = false;
         let tempAvatarBase64 = "";
         let editingIndex = -1;
         let isDailyEdit = false;
-        let showTable = localStorage.getItem('showTable') !== 'false';
-        let showAlerts = localStorage.getItem('showAlerts') === 'true';
+        let showTable = store.getItem('showTable') !== 'false';
+        let showAlerts = store.getItem('showAlerts') === 'true';
 
         function initUI() {
             document.getElementById('color-pos').value = colores.pos;
@@ -853,8 +909,8 @@
             document.getElementById('btn-toggle-table').classList.toggle('btn-inactive', !showTable);
             document.getElementById('btn-toggle-alerts').classList.toggle('btn-inactive', !showAlerts);
             
-            localStorage.setItem('showTable', showTable);
-            localStorage.setItem('showAlerts', showAlerts);
+            store.setItem('showTable', showTable);
+            store.setItem('showAlerts', showAlerts);
         }
 
         function toggleTable() { showTable = !showTable; updateLayout(); }
@@ -877,7 +933,26 @@
 
         function cambiarColorSesion(name, color) {
             sessionColors[name] = color;
-            localStorage.setItem('sessionColors', JSON.stringify(sessionColors));
+            store.setItem('sessionColors', JSON.stringify(sessionColors));
+            renderAlertPanel();
+        }
+
+        function pintarEtiqueta(el, nombre, mapa, onColor) {
+            const color = mapa[nombre];
+            if (color) { el.style.background = color; el.style.color = getContrastColor(color); }
+            el.title = 'Clic: elegir color · Clic derecho: quitar color';
+            el.innerHTML = `<span style="pointer-events:none">${nombre}</span><input type="color" class="label-color" value="${color || '#718096'}">`;
+            el.querySelector('input').onchange = e => onColor(nombre, e.target.value);
+            el.oncontextmenu = e => { e.preventDefault(); onColor(nombre, null); };
+        }
+        function cambiarColorSistema(n, c) {
+            c ? systemColors[n] = c : delete systemColors[n];
+            store.setItem('systemColors', JSON.stringify(systemColors));
+            renderAlertPanel();
+        }
+        function cambiarColorZona(n, c) {
+            c ? zoneColors[n] = c : delete zoneColors[n];
+            store.setItem('zoneColors', JSON.stringify(zoneColors));
             renderAlertPanel();
         }
 
@@ -891,7 +966,7 @@
         // --- MINIMIZAR / MAXIMIZAR SESIONES ---
         function toggleSession(session) {
             collapsedSessions[session] = !collapsedSessions[session];
-            localStorage.setItem('collapsedSessions', JSON.stringify(collapsedSessions));
+            store.setItem('collapsedSessions', JSON.stringify(collapsedSessions));
             renderAlertPanel();
         }
 
@@ -899,7 +974,7 @@
             const sessions = [...new Set(cuentas.filter(c => c.alert === '💻').flatMap(c => (c.placements || []).map(p => p.session)))];
             const anyExpanded = sessions.some(se => !collapsedSessions[se]);
             sessions.forEach(se => { collapsedSessions[se] = anyExpanded; });
-            localStorage.setItem('collapsedSessions', JSON.stringify(collapsedSessions));
+            store.setItem('collapsedSessions', JSON.stringify(collapsedSessions));
             renderAlertPanel();
         }
 
@@ -986,7 +1061,7 @@
 
                     const systemLabel = document.createElement('div');
                     systemLabel.className = 'tree-system-label';
-                    systemLabel.innerText = system;
+                    pintarEtiqueta(systemLabel, system, systemColors, cambiarColorSistema);
                     systemDiv.appendChild(systemLabel);
 
                     const zonesContainer = document.createElement('div');
@@ -999,7 +1074,7 @@
 
                         const zoneLabel = document.createElement('div');
                         zoneLabel.className = 'tree-zone-label';
-                        zoneLabel.innerText = zone;
+                        pintarEtiqueta(zoneLabel, zone, zoneColors, cambiarColorZona);
                         zoneDiv.appendChild(zoneLabel);
 
                         const accountsContainer = document.createElement('div');
@@ -1064,7 +1139,7 @@
 
                                 item.innerHTML = `
                                     ${avatarHtml}
-                                    <span class="acc-name" style="background-color:${empColor}; color:${empTextColor}; padding:2px 4px; border-radius:3px;">${c.name}<sup>${c.id}</sup></span>
+                                    <span class="acc-name" style="background-color:${empColor}; color:${empTextColor}; padding:2px 4px; border-radius:3px;">${c.name}${idSup(c)}</span>
                                     <span class="acc-cap">${getCurrencyStr(c.capital)}</span>
                                     <span class="acc-actual" style="color:${actualColor};">${getPercentStr(actualVal, 1)}</span>
                                     ${modHtml}
@@ -1186,7 +1261,7 @@
                     const daysRemaining = 30 - getDaysDiff(c.lastActivity);
 
                     item.innerHTML = `
-                        <span class="acc-name" style="background-color: ${empColor}; color: ${empTextColor}; padding: 2px 4px; border-radius: 3px;">${c.name}<sup>${c.id}</sup></span>
+                        <span class="acc-name" style="background-color: ${empColor}; color: ${empTextColor}; padding: 2px 4px; border-radius: 3px;">${c.name}${idSup(c)}</span>
                         <span style="font-size:10px; color:#e53e3e; font-weight:bold; margin-left:auto;">Quedan ${daysRemaining} días</span>
                         <button class="btn-delete" style="font-size:12px; margin-left:5px;" onclick="event.stopPropagation(); updateActivityToToday(${originalIndex})" title="Marcar hoy">✅</button>
                     `;
@@ -1200,7 +1275,7 @@
             const hoy = new Date();
             const fechaStr = `${String(hoy.getDate()).padStart(2, '0')}/${String(hoy.getMonth()+1).padStart(2, '0')}/${hoy.getFullYear()}`;
             cuentas[index].lastActivity = fechaStr;
-            localStorage.setItem('misCuentasPro', JSON.stringify(cuentas));
+            store.setItem('misCuentasPro', JSON.stringify(cuentas));
             renderTabla(); 
             renderAlertPanel(); 
         }
@@ -1223,7 +1298,7 @@
 
             document.getElementById('modal-info-header').innerHTML = `
                 ${avatarHtml}
-                <span style="background-color: ${empColor}; color: ${empTextColor}; padding: 2px 6px; border-radius: 4px;">${cuenta.name}<sup>${cuenta.id}</sup></span>
+                <span style="background-color: ${empColor}; color: ${empTextColor}; padding: 2px 6px; border-radius: 4px;">${cuenta.name}${idSup(cuenta)}</span>
                 <span style="color: var(--text-muted);">${getCurrencyStr(cuenta.capital)}</span>
                 <span style="color: ${cuenta.actual > 0 ? colores.pos : (cuenta.actual < 0 ? colores.neg : 'var(--text-main)')};">${getPercentStr(cuenta.actual, 1)}</span>
             `;
@@ -1259,7 +1334,7 @@
 
             document.getElementById('modal-info-header').innerHTML = `
                 ${avatarHtml}
-                <span style="background-color: ${empColor}; color: ${empTextColor}; padding: 2px 6px; border-radius: 4px;">${cuenta.name}<sup>${cuenta.id}</sup></span>
+                <span style="background-color: ${empColor}; color: ${empTextColor}; padding: 2px 6px; border-radius: 4px;">${cuenta.name}${idSup(cuenta)}</span>
                 <span style="color: var(--text-muted);">${getCurrencyStr(cuenta.capital)}</span>
                 <span style="color: ${cuenta.actual > 0 ? colores.pos : (cuenta.actual < 0 ? colores.neg : 'var(--text-main)')};">${getPercentStr(cuenta.actual, 1)}</span>
             `;
@@ -1370,7 +1445,7 @@
                 }
             }
             
-            localStorage.setItem('misCuentasPro', JSON.stringify(cuentas));
+            store.setItem('misCuentasPro', JSON.stringify(cuentas));
             guardarYRenderizar();
             closeEditModal();
         }
@@ -1453,7 +1528,7 @@
                             return input.id.replace('chk-', '');
                         });
                         chartLabelsOrder = newOrder;
-                        localStorage.setItem('chartLabelsOrder', JSON.stringify(chartLabelsOrder));
+                        store.setItem('chartLabelsOrder', JSON.stringify(chartLabelsOrder));
                         renderGrafico(); 
                     }
                 });
@@ -1600,11 +1675,11 @@
                 'misCuentasPro', 'misEmpresas', 'misInversores', 'misModalidades', 'misPlataformas', 'misColores', 
                 'chartLabels', 'chartLabelsOrder', 'barValueDisplay', 'darkMode', 'bgImage', 
                 'overlayOpacity', 'barGap', 'chartFontSize', 'columnOrder', 
-                'visibleCols', 'showTable', 'showAlerts', 'sessionColors', 'collapsedSessions'
+                'visibleCols', 'showTable', 'showAlerts', 'sessionColors', 'systemColors', 'zoneColors', 'collapsedSessions'
             ];
 
             keys.forEach(key => {
-                const item = localStorage.getItem(key);
+                const item = store.getItem(key);
                 if (item !== null) { backup[key] = item; }
             });
 
@@ -1621,22 +1696,27 @@
             URL.revokeObjectURL(url);
         }
 
-        function importarDatos(event) {
+        async function importarDatos(event) {
             const file = event.target.files[0];
             if (!file) return;
 
             const reader = new FileReader();
-            reader.onload = function(e) {
+            reader.onload = async function(e) {
                 try {
                     const data = JSON.parse(e.target.result);
                     for (const key in data) {
-                        if (data.hasOwnProperty(key)) { localStorage.setItem(key, data[key]); }
+                        if (Object.prototype.hasOwnProperty.call(data, key)) {
+                            store.setItem(key, data[key]);
+                        }
                     }
+                    await store.flush();
                     alert("¡Datos importados con éxito! La página se recargará para aplicar los cambios.");
                     location.reload();
                 } catch (error) {
                     console.error(error);
-                    alert("Error al leer el archivo.");
+                    alert("Error al leer o guardar el archivo.");
+                } finally {
+                    event.target.value = '';
                 }
             };
             reader.readAsText(file);
@@ -1798,7 +1878,7 @@
                         const hiddenCols = columnOrder.filter(k => !newOrder.includes(k));
                         columnOrder = [...newOrder, ...hiddenCols];
                         
-                        localStorage.setItem('columnOrder', JSON.stringify(columnOrder));
+                        store.setItem('columnOrder', JSON.stringify(columnOrder));
                         renderTabla(); 
                         setTimeout(() => { isDraggingColumn = false; }, 100);
                     }
@@ -1993,7 +2073,7 @@
                         case 'name':
                             const empColor = empresas.find(e => e.name === cuenta.name)?.color || 'var(--text-main)';
                             const empTextColor = getContrastColor(empColor);
-                            labelsHTML += `<div class="name-text" style="background-color: ${empColor}; color: ${empTextColor};">${cuenta.name}<sup>${cuenta.id}</sup></div>`; break;
+                            labelsHTML += `<div class="name-text" style="background-color: ${empColor}; color: ${empTextColor};">${cuenta.name}${idSup(cuenta)}</div>`; break;
                         case 'modality':
                             if (cuenta.modality) {
                                 const modColor = getModColor(cuenta.modality);
@@ -2105,6 +2185,8 @@
             );
         }
 
+        function idSup(c) { return String(c.id ?? '').trim() ? `<sup>${c.id}</sup>` : ''; }
+
         // Próximo ID libre dentro de esa Empresa + Inversor
         function getNextId(name, investor, excludeUid) {
             let max = 0;
@@ -2124,13 +2206,15 @@
 
             if (campo === 'id') {
                 valor = String(valor).trim();
-                if (!valor) {
-                    valor = getNextId(c.name, c.investor, c._uid);
+                if (valor) {
+                    const otra = cuentas.find(x => x._uid !== c._uid && normKey(x.name) === normKey(c.name)
+                        && normKey(x.investor) === normKey(c.investor) && normKey(x.id) === normKey(valor));
+                    if (otra) {
+                        if (confirm(`${c.name}${c.investor ? ' de ' + c.investor : ''} ya tiene la cuenta ${getCurrencyStr(otra.capital)} con ID ${valor}.\n¿Pasar el ID a esta cuenta? La anterior quedará sin ID.`)) {
+                            otra.id = '';
+                        } else { renderTabla(); return; }
+                    }
                     rerenderTable = true;
-                } else if (isIdTaken(valor, c.name, c.investor, c._uid)) {
-                    alert(`Ya existe la cuenta ${c.name}${c.investor ? ' de ' + c.investor : ''} con ID ${valor}.`);
-                    renderTabla();
-                    return;
                 }
             }
 
@@ -2138,7 +2222,7 @@
             if (campo === 'name' || campo === 'investor') {
                 const newName = campo === 'name' ? valor : c.name;
                 const newInv = campo === 'investor' ? valor : c.investor;
-                if (!String(c.id).trim() || isIdTaken(c.id, newName, newInv, c._uid)) {
+                if (String(c.id).trim() && isIdTaken(c.id, newName, newInv, c._uid)) {
                     c.id = getNextId(newName, newInv, c._uid);
                     rerenderTable = true;
                 }
@@ -2150,7 +2234,7 @@
                 syncPlacementStrings(c);
                 if (c[campo] !== valor) rerenderTable = true;
             }
-            localStorage.setItem('misCuentasPro', JSON.stringify(cuentas));
+            store.setItem('misCuentasPro', JSON.stringify(cuentas));
 
             if (campo === 'capital' || campo === 'risk') {
                 const tr = document.querySelectorAll('#tabla-datos tbody tr')[index];
@@ -2186,7 +2270,7 @@
                 }
             }
             
-            localStorage.setItem('misCuentasPro', JSON.stringify(cuentas));
+            store.setItem('misCuentasPro', JSON.stringify(cuentas));
             renderGrafico();
             renderAlertPanel(); 
         }
@@ -2204,7 +2288,7 @@
                 }
             }
             
-            localStorage.setItem('misCuentasPro', JSON.stringify(cuentas));
+            store.setItem('misCuentasPro', JSON.stringify(cuentas));
             
             if (cuentas[index].alert) {
                 renderAlertPanel();
@@ -2212,7 +2296,7 @@
         }
 
         function guardarYRenderizar() {
-            localStorage.setItem('misCuentasPro', JSON.stringify(cuentas));
+            store.setItem('misCuentasPro', JSON.stringify(cuentas));
             renderTabla();
             renderGrafico();
             populateFilters();
@@ -2225,34 +2309,34 @@
             colores.passed = document.getElementById('color-passed').value;
             colores.failed = document.getElementById('color-failed').value;
             
-            localStorage.setItem('misColores', JSON.stringify(colores));
+            store.setItem('misColores', JSON.stringify(colores));
             renderTabla();
             renderGrafico();
         }
 
         function toggleChartLabel(key, isChecked) {
             chartLabels[key] = isChecked;
-            localStorage.setItem('chartLabels', JSON.stringify(chartLabels));
+            store.setItem('chartLabels', JSON.stringify(chartLabels));
             renderGrafico();
         }
 
         function cambiarBarValueDisplay(val) {
             barValueDisplay = val;
-            localStorage.setItem('barValueDisplay', val);
+            store.setItem('barValueDisplay', val);
             renderGrafico();
         }
 
         function cambiarGapBars(val) {
             barGap = parseInt(val);
             document.documentElement.style.setProperty('--bar-gap', barGap + 'px');
-            localStorage.setItem('barGap', barGap);
+            store.setItem('barGap', barGap);
         }
 
         function cambiarFontSize(val) {
             chartFontSize = parseInt(val);
             document.getElementById('font-size-val').innerText = chartFontSize;
             document.documentElement.style.setProperty('--chart-label-size', chartFontSize + 'px');
-            localStorage.setItem('chartFontSize', chartFontSize);
+            store.setItem('chartFontSize', chartFontSize);
         }
 
         function toggleGlobalSettings() { 
@@ -2299,7 +2383,7 @@
         function toggleDarkMode() {
             document.body.classList.toggle('dark-mode');
             isDarkMode = document.body.classList.contains('dark-mode');
-            localStorage.setItem('darkMode', isDarkMode);
+            store.setItem('darkMode', isDarkMode);
             updateBackground();
             renderTabla();
         }
@@ -2307,7 +2391,7 @@
         function cambiarOpacidad(val) {
             overlayOpacity = parseInt(val);
             document.getElementById('opacity-val').innerText = val;
-            localStorage.setItem('overlayOpacity', val);
+            store.setItem('overlayOpacity', val);
             updateBackground();
         }
 
@@ -2317,7 +2401,7 @@
                 const reader = new FileReader();
                 reader.onload = function(e) {
                     savedBgImage = e.target.result;
-                    localStorage.setItem('bgImage', savedBgImage);
+                    store.setItem('bgImage', savedBgImage);
                     updateBackground();
                 };
                 reader.readAsDataURL(file);
@@ -2326,7 +2410,7 @@
 
         function quitarFondo() {
             savedBgImage = 'none';
-            localStorage.removeItem('bgImage');
+            store.removeItem('bgImage');
             document.getElementById('bg-file-input').value = '';
             updateBackground();
         }
@@ -2364,7 +2448,7 @@
             if(!nuevoNombre.trim()) { renderCompanyList(); return; } 
             const oldName = empresas[index].name;
             empresas[index].name = nuevoNombre.trim();
-            localStorage.setItem('misEmpresas', JSON.stringify(empresas));
+            store.setItem('misEmpresas', JSON.stringify(empresas));
             cuentas.forEach(c => { if(c.name === oldName) c.name = nuevoNombre.trim(); });
             guardarYRenderizar();
             renderCompanyList();
@@ -2372,7 +2456,7 @@
 
         function cambiarColorEmpresa(index, nuevoColor) {
             empresas[index].color = nuevoColor;
-            localStorage.setItem('misEmpresas', JSON.stringify(empresas));
+            store.setItem('misEmpresas', JSON.stringify(empresas));
             renderTabla();
             renderGrafico();
         }
@@ -2380,7 +2464,7 @@
         function eliminarEmpresa(index) {
             if(confirm(`¿Eliminar la empresa ${empresas[index].name}?`)) {
                 empresas.splice(index, 1);
-                localStorage.setItem('misEmpresas', JSON.stringify(empresas));
+                store.setItem('misEmpresas', JSON.stringify(empresas));
                 renderCompanyList();
                 renderTabla();
                 renderGrafico();
@@ -2395,7 +2479,7 @@
             const color = colorInput.value;
             if(name && !empresas.find(e => e.name.toLowerCase() === name.toLowerCase())) {
                 empresas.push({ name: name, color: color });
-                localStorage.setItem('misEmpresas', JSON.stringify(empresas));
+                store.setItem('misEmpresas', JSON.stringify(empresas));
                 nameInput.value = '';
                 renderCompanyList();
                 renderTabla();
@@ -2425,7 +2509,7 @@
             if(!nuevoNombre.trim()) { renderInvestorList(); return; }
             const oldName = inversores[index].name;
             inversores[index].name = nuevoNombre.trim();
-            localStorage.setItem('misInversores', JSON.stringify(inversores));
+            store.setItem('misInversores', JSON.stringify(inversores));
             cuentas.forEach(c => { if(c.investor === oldName) c.investor = nuevoNombre.trim(); });
             guardarYRenderizar();
             renderInvestorList();
@@ -2450,7 +2534,7 @@
             const name = nameInput.value.trim();
             if(name && !inversores.find(i => i.name.toLowerCase() === name.toLowerCase())) {
                 inversores.push({ name: name, avatar: tempAvatarBase64 });
-                localStorage.setItem('misInversores', JSON.stringify(inversores));
+                store.setItem('misInversores', JSON.stringify(inversores));
                 nameInput.value = '';
                 tempAvatarBase64 = "";
                 const preview = document.getElementById('avatar-preview');
@@ -2467,7 +2551,7 @@
         function eliminarInversor(index) {
             if(confirm(`¿Eliminar al inversor ${inversores[index].name}?`)) {
                 inversores.splice(index, 1);
-                localStorage.setItem('misInversores', JSON.stringify(inversores));
+                store.setItem('misInversores', JSON.stringify(inversores));
                 renderInvestorList();
                 renderTabla();
                 renderGrafico();
@@ -2496,7 +2580,7 @@
             if(!nuevoNombre.trim()) { renderModalityList(); return; }
             const oldName = modalidades[index].name;
             modalidades[index].name = nuevoNombre.trim();
-            localStorage.setItem('misModalidades', JSON.stringify(modalidades));
+            store.setItem('misModalidades', JSON.stringify(modalidades));
             cuentas.forEach(c => { if(c.modality === oldName) c.modality = nuevoNombre.trim(); });
             guardarYRenderizar();
             renderModalityList();
@@ -2504,7 +2588,7 @@
 
         function cambiarColorModalidad(index, nuevoColor) {
             modalidades[index].color = nuevoColor;
-            localStorage.setItem('misModalidades', JSON.stringify(modalidades));
+            store.setItem('misModalidades', JSON.stringify(modalidades));
             renderTabla();
             renderGrafico();
             renderAlertPanel();
@@ -2513,7 +2597,7 @@
         function eliminarModalidad(index) {
             if(confirm(`¿Eliminar la modalidad ${modalidades[index].name}?`)) {
                 modalidades.splice(index, 1);
-                localStorage.setItem('misModalidades', JSON.stringify(modalidades));
+                store.setItem('misModalidades', JSON.stringify(modalidades));
                 renderModalityList();
                 renderTabla();
                 renderGrafico();
@@ -2528,7 +2612,7 @@
             const color = colorInput.value;
             if(name && !modalidades.find(m => m.name.toLowerCase() === name.toLowerCase())) {
                 modalidades.push({ name: name, color: color });
-                localStorage.setItem('misModalidades', JSON.stringify(modalidades));
+                store.setItem('misModalidades', JSON.stringify(modalidades));
                 nameInput.value = '';
                 renderModalityList();
                 renderTabla();
@@ -2557,7 +2641,7 @@
             if(!nuevoNombre.trim()) { renderPlatformList(); return; }
             const oldName = plataformas[index].name;
             plataformas[index].name = nuevoNombre.trim();
-            localStorage.setItem('misPlataformas', JSON.stringify(plataformas));
+            store.setItem('misPlataformas', JSON.stringify(plataformas));
             cuentas.forEach(c => { if(c.platform === oldName) c.platform = nuevoNombre.trim(); });
             guardarYRenderizar();
             renderPlatformList();
@@ -2566,7 +2650,7 @@
         function eliminarPlataforma(index) {
             if(confirm(`¿Eliminar la plataforma ${plataformas[index].name}?`)) {
                 plataformas.splice(index, 1);
-                localStorage.setItem('misPlataformas', JSON.stringify(plataformas));
+                store.setItem('misPlataformas', JSON.stringify(plataformas));
                 renderPlatformList();
                 renderTabla();
                 renderGrafico();
@@ -2578,7 +2662,7 @@
             const name = nameInput.value.trim();
             if(name && !plataformas.find(p => p.name.toLowerCase() === name.toLowerCase())) {
                 plataformas.push({ name: name });
-                localStorage.setItem('misPlataformas', JSON.stringify(plataformas));
+                store.setItem('misPlataformas', JSON.stringify(plataformas));
                 nameInput.value = '';
                 renderPlatformList();
                 renderTabla();
@@ -2608,7 +2692,7 @@
             } else {
                 visibleCols = visibleCols.filter(k => k !== key);
             }
-            localStorage.setItem('visibleCols', JSON.stringify(visibleCols));
+            store.setItem('visibleCols', JSON.stringify(visibleCols));
             renderTabla();
         }
 
@@ -2643,6 +2727,13 @@
         });
 
         guardarYRenderizar();
+    </script>
+    <script>
+        store.ready.then(() => {
+            const s = document.createElement('script');
+            s.textContent = document.getElementById('app-src').textContent;
+            document.body.appendChild(s);
+        });
     </script>
 </body>
 </html>
