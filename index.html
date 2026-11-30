@@ -349,6 +349,11 @@
             width: 18px; height: 18px; padding: 0; border: none; background: transparent; cursor: pointer;
         }
         .tree-systems { display: flex; flex-direction: column; }
+        .tree-session-label { cursor: pointer; user-select: none; }
+        .tree-session-label:hover { filter: brightness(1.15); }
+        .sess-title { display: flex; align-items: center; gap: 8px; }
+        .sess-arrow { display: inline-block; width: 10px; font-size: 12px; }
+        .sess-count { font-weight: 700; font-size: 10px; padding: 1px 6px; border-radius: 10px; background: var(--check-bg); color: var(--text-main); letter-spacing: 0; }
         .tree-system { display: flex; border-bottom: 1px solid var(--border-color); }
         .tree-system:last-child { border-bottom: none; }
         .tree-system-label { width: 26px; display: flex; align-items: center; justify-content: center; border-right: 1px solid var(--border-color); background: var(--hover-bg); font-weight: bold; font-size: 11px; }
@@ -482,7 +487,9 @@
         <!-- Panel de Monitoreo (HOY) -->
         <div class="panel-alertas glass-panel" id="panel-alertas">
             <div class="panel-header">
-                <div style="width: 30px;"></div>
+                <div class="header-tools">
+                    <button class="icon-btn" onclick="toggleAllSessions()" title="Minimizar / maximizar todas las sesiones">↕️</button>
+                </div>
                 <h2>HOY</h2>
                 <div class="header-tools">
                     <button class="icon-btn" onclick="toggleAlerts()" title="Cerrar Panel">❌</button>
@@ -777,6 +784,9 @@
             "Nueva York": "#38a169"
         };
 
+        // Sesiones minimizadas (se declara aquí arriba porque initUI() lo usa al cargar)
+        let collapsedSessions = JSON.parse(localStorage.getItem('collapsedSessions')) || {};
+
         let chartLabels = JSON.parse(localStorage.getItem('chartLabels')) || {
             investor: true, name: true, capital: true, cost: true, risk: true, risk_usd: true, status: true, date: true, url: true, notes: true, alert: true, modality: false
         };
@@ -878,6 +888,21 @@
             return `rgba(${r}, ${g}, ${b}, ${alpha})`;
         }
 
+        // --- MINIMIZAR / MAXIMIZAR SESIONES ---
+        function toggleSession(session) {
+            collapsedSessions[session] = !collapsedSessions[session];
+            localStorage.setItem('collapsedSessions', JSON.stringify(collapsedSessions));
+            renderAlertPanel();
+        }
+
+        function toggleAllSessions() {
+            const sessions = [...new Set(cuentas.filter(c => c.alert === '💻').flatMap(c => (c.placements || []).map(p => p.session)))];
+            const anyExpanded = sessions.some(se => !collapsedSessions[se]);
+            sessions.forEach(se => { collapsedSessions[se] = anyExpanded; });
+            localStorage.setItem('collapsedSessions', JSON.stringify(collapsedSessions));
+            renderAlertPanel();
+        }
+
         // --- ORDEN DE SESIONES / SISTEMAS / ZONAS ---
         // (funciones, no const/let, para que estén disponibles al ejecutar initUI())
         function sortSessions(a, b) {
@@ -936,13 +961,23 @@
 
                 const sessionLabel = document.createElement('div');
                 sessionLabel.className = 'tree-session-label';
+                const collapsed = !!collapsedSessions[session];
+                const sessCount = new Set(alertas.filter(c => c.placements.some(p => p.session === session)).map(c => c._uid)).size;
+
                 sessionLabel.style.background = hexToRgba(sessColor, 0.28);
-                sessionLabel.innerHTML = `<span>${session}</span>
+                sessionLabel.title = collapsed ? 'Maximizar sesión' : 'Minimizar sesión';
+                sessionLabel.innerHTML = `<span class="sess-title"><span class="sess-arrow">${collapsed ? '▸' : '▾'}</span>${session}<span class="sess-count" title="Cuentas en esta sesión">${sessCount}</span></span>
                     <input type="color" value="${sessColor}" title="Cambiar color de la sesión" onchange="cambiarColorSesion('${session}', this.value)">`;
+                sessionLabel.onclick = (e) => {
+                    if (e.target.tagName === 'INPUT') return;
+                    toggleSession(session);
+                };
+                if (collapsed) sessionLabel.style.borderBottom = 'none';
                 sessionDiv.appendChild(sessionLabel);
 
                 const systemsContainer = document.createElement('div');
                 systemsContainer.className = 'tree-systems';
+                if (collapsed) systemsContainer.style.display = 'none';
 
                 // Sistemas de menor a mayor
                 Object.keys(sessionsMap[session]).sort(naturalSort).forEach(system => {
@@ -1565,7 +1600,7 @@
                 'misCuentasPro', 'misEmpresas', 'misInversores', 'misModalidades', 'misPlataformas', 'misColores', 
                 'chartLabels', 'chartLabelsOrder', 'barValueDisplay', 'darkMode', 'bgImage', 
                 'overlayOpacity', 'barGap', 'chartFontSize', 'columnOrder', 
-                'visibleCols', 'showTable', 'showAlerts', 'sessionColors'
+                'visibleCols', 'showTable', 'showAlerts', 'sessionColors', 'collapsedSessions'
             ];
 
             keys.forEach(key => {
