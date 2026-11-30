@@ -341,8 +341,12 @@
         .tree-container { display: flex; flex-direction: column; gap: 12px; margin-bottom: 15px; }
         .tree-session { display: flex; flex-direction: column; border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; background: var(--card-bg); }
         .tree-session-label {
-            padding: 6px 12px; background: var(--hover-bg); border-bottom: 1px solid var(--border-color);
-            font-weight: 800; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted);
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 6px 12px; border-bottom: 1px solid var(--border-color);
+            font-weight: 800; font-size: 11px; text-transform: uppercase; letter-spacing: 1px;
+        }
+        .tree-session-label input[type="color"] {
+            width: 18px; height: 18px; padding: 0; border: none; background: transparent; cursor: pointer;
         }
         .tree-systems { display: flex; flex-direction: column; }
         .tree-system { display: flex; border-bottom: 1px solid var(--border-color); }
@@ -700,6 +704,13 @@
             passed: "#a3e635", failed: "#7f1d1d"
         };
 
+        // Colores por sesión (se declara aquí arriba porque initUI() lo usa al cargar)
+        let sessionColors = JSON.parse(localStorage.getItem('sessionColors')) || {
+            "Tokio": "#e53e3e",
+            "Londres": "#3182ce",
+            "Nueva York": "#38a169"
+        };
+
         let chartLabels = JSON.parse(localStorage.getItem('chartLabels')) || {
             investor: true, name: true, capital: true, cost: true, risk: true, risk_usd: true, status: true, date: true, url: true, notes: true, alert: true, modality: false
         };
@@ -785,6 +796,22 @@
             return diffDays;
         }
 
+        // --- COLORES POR SESIÓN ---
+        function getSessionColor(name) { return sessionColors[name] || '#718096'; }
+
+        function cambiarColorSesion(name, color) {
+            sessionColors[name] = color;
+            localStorage.setItem('sessionColors', JSON.stringify(sessionColors));
+            renderAlertPanel();
+        }
+
+        function hexToRgba(hex, alpha) {
+            const r = parseInt(hex.substr(1, 2), 16);
+            const g = parseInt(hex.substr(3, 2), 16);
+            const b = parseInt(hex.substr(5, 2), 16);
+            return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        }
+
         // --- PANEL HOY ---
         function renderAlertPanel() {
             const container = document.getElementById('alert-list-container');
@@ -826,9 +853,14 @@
                 sessionDiv.className = 'tree-session';
 
                 // Subtítulo de la sesión
+                const sessColor = getSessionColor(session);
+                sessionDiv.style.borderLeft = `4px solid ${sessColor}`;
+
                 const sessionLabel = document.createElement('div');
                 sessionLabel.className = 'tree-session-label';
-                sessionLabel.innerText = session;
+                sessionLabel.style.background = hexToRgba(sessColor, 0.28);
+                sessionLabel.innerHTML = `<span>${session}</span>
+                    <input type="color" value="${sessColor}" title="Cambiar color de la sesión" onchange="cambiarColorSesion('${session}', this.value)">`;
                 sessionDiv.appendChild(sessionLabel);
 
                 const systemsContainer = document.createElement('div');
@@ -865,6 +897,7 @@
                             const item = document.createElement('div');
                             item.className = 'account-item';
                             item.dataset.uid = c._uid;
+                            item.style.borderLeft = `3px solid ${sessColor}`;
 
                             // Empresa
                             const empColor = empresas.find(e => e.name === c.name)?.color || 'var(--border-color)';
@@ -1429,7 +1462,7 @@
                 'misCuentasPro', 'misEmpresas', 'misInversores', 'misModalidades', 'misPlataformas', 'misColores', 
                 'chartLabels', 'chartLabelsOrder', 'barValueDisplay', 'darkMode', 'bgImage', 
                 'overlayOpacity', 'barGap', 'chartFontSize', 'columnOrder', 
-                'visibleCols', 'showTable', 'showAlerts'
+                'visibleCols', 'showTable', 'showAlerts', 'sessionColors'
             ];
 
             keys.forEach(key => {
