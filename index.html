@@ -332,7 +332,7 @@
         .modal-actions { display: flex; gap: 10px; justify-content: center; margin-top: 5px; flex-wrap: wrap; }
         .modal-actions .toggle-btn { flex: 1; padding: 10px; min-width: 80px; }
 
-        /* --- DIAGRAMA DE MONITOREO (HOY) --- */
+        /* --- DIAGRAMA DE MONITOREO (HOY) EN FORMATO ÁRBOL --- */
         #alert-list-container {
             flex-grow: 1;
             overflow: auto; 
@@ -340,33 +340,30 @@
             flex-direction: column;
             padding-right: 5px;
             padding-bottom: 20px;
-            background: rgba(0,0,0,0.02);
-            border-radius: 8px;
         }
-        body.dark-mode #alert-list-container { background: rgba(0,0,0,0.2); }
 
-        .diagram-session { display: flex; flex-direction: column; margin-bottom: 15px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--card-bg); }
-        .session-header { background: var(--check-bg); padding: 8px; font-weight: bold; text-transform: uppercase; font-size: 12px; text-align: center; letter-spacing: 1px; border-bottom: 1px solid var(--border-color); }
-        .diagram-system-row { display: flex; border-bottom: 1px solid var(--border-color); }
-        .diagram-system-row:last-child { border-bottom: none; }
-        .system-header { width: 30px; display: flex; align-items: center; justify-content: center; font-weight: bold; background: var(--hover-bg); border-right: 1px solid var(--border-color); font-size: 12px; writing-mode: vertical-rl; text-orientation: mixed; padding: 5px; }
-        .diagram-zones-container { display: flex; flex-grow: 1; gap: 5px; padding: 5px; overflow-x: auto; }
-        .diagram-zone-col { flex: 1; min-width: 110px; display: flex; flex-direction: column; gap: 5px; background: var(--bg-color); border-radius: 4px; padding: 5px; border: 1px solid var(--border-color); }
-        .zone-header { font-size: 10px; font-weight: bold; color: var(--text-muted); text-align: center; border-bottom: 1px solid var(--border-color); padding-bottom: 3px; margin-bottom: 3px; }
-        .zone-dropzone { flex-grow: 1; min-height: 50px; display: flex; flex-direction: column; gap: 4px; }
+        .tree-container { display: flex; flex-direction: column; border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; background: var(--card-bg); margin-bottom: 15px; }
+        .tree-session { display: flex; border-bottom: 1px solid var(--border-color); }
+        .tree-session:last-child { border-bottom: none; }
+        .tree-session-label { width: 35px; display: flex; align-items: center; justify-content: center; border-right: 1px solid var(--border-color); background: var(--hover-bg); writing-mode: vertical-rl; text-orientation: mixed; font-weight: bold; font-size: 11px; text-transform: uppercase; padding: 5px; }
+        .tree-systems { display: flex; flex-direction: column; flex: 1; }
+        .tree-system { display: flex; border-bottom: 1px solid var(--border-color); }
+        .tree-system:last-child { border-bottom: none; }
+        .tree-system-label { width: 35px; display: flex; align-items: center; justify-content: center; border-right: 1px solid var(--border-color); background: var(--hover-bg); writing-mode: vertical-rl; text-orientation: mixed; font-weight: bold; font-size: 11px; padding: 5px; }
+        .tree-zones { display: flex; flex-direction: column; flex: 1; }
+        .tree-zone { display: flex; border-bottom: 1px solid var(--border-color); }
+        .tree-zone:last-child { border-bottom: none; }
+        .tree-zone-label { width: 30px; display: flex; align-items: center; justify-content: center; border-right: 1px solid var(--border-color); background: var(--card-bg); font-weight: bold; font-size: 11px; }
+        .tree-accounts { flex: 1; display: flex; flex-direction: column; background: var(--bg-color); padding: 3px; min-height: 34px; gap: 3px;}
+        .tree-total { width: 70px; display: flex; align-items: center; justify-content: center; border-left: 1px solid var(--border-color); background: var(--hover-bg); font-size: 11px; font-weight: bold; color: var(--text-main); }
 
-        .diagram-account {
-            display: flex; align-items: center; gap: 4px; background: var(--input-bg);
-            padding: 4px 6px; border-radius: 4px; border: 1px solid var(--border-color);
-            cursor: grab; font-size: 10px; user-select: none; transition: box-shadow 0.2s;
-        }
-        .diagram-account:active { cursor: grabbing; }
-        .diagram-account:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.1); border-color: #4299e1; }
-        
-        .acc-name { font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60px; }
+        .account-item { display: flex; align-items: center; gap: 4px; padding: 3px 5px; background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 4px; font-size: 10px; cursor: grab; user-select: none; }
+        .account-item:active { cursor: grabbing; }
+        .account-item:hover { border-color: #4299e1; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .acc-name { font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 75px; }
         .acc-daily { margin-left: auto; font-weight: bold; padding: 2px 4px; border-radius: 3px; font-size: 9px; cursor: pointer;}
-        
-        .sortable-ghost { opacity: 0.4; border: 2px dashed #4299e1; }
+
+        .sortable-ghost { opacity: 0.4; border: 2px dashed #4299e1; background: rgba(66, 153, 225, 0.1); }
         .sortable-chosen { background: rgba(66, 153, 225, 0.2); }
 
         .section-title { font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 10px; margin-bottom: 5px; padding-left: 5px; border-bottom: 1px solid var(--border-color); padding-bottom: 5px; }
@@ -469,7 +466,7 @@
             </div>
         </div>
 
-        <!-- Panel de Monitoreo (HOY) -->
+        <!-- Panel de Monitoreo (HOY) - DIAGRAMA ÁRBOL -->
         <div class="panel-alertas glass-panel" id="panel-alertas">
             <div class="panel-header">
                 <div style="width: 30px;"></div>
@@ -661,16 +658,13 @@
             if (c.lastActivity === undefined) c.lastActivity = "";
             if (c.alert === '⏰') c.alert = '💻'; 
             if (c.dailyActual === undefined) c.dailyActual = 0;
-            
-            // Nuevos campos
             if (c.id === undefined) c.id = String(index + 1);
             if (c.platform === undefined) c.platform = "MT5";
             if (c.session === undefined) c.session = "Tokio";
             if (c.system === undefined) c.system = "1";
             if (c.zone === undefined) c.zone = "A";
             if (c.dailyOps === undefined) c.dailyOps = [];
-            
-            // Generar UID unico para drag and drop
+            if (c.order === undefined) c.order = index;
             if (!c._uid) c._uid = Math.random().toString(36).substr(2, 9);
         });
 
@@ -786,64 +780,94 @@
             return diffDays;
         }
 
-        // --- DIAGRAMA DE MONITOREO (HOY) ---
+        // --- DIAGRAMA DE MONITOREO (HOY) EN FORMATO ÁRBOL ---
         function renderAlertPanel() {
             const container = document.getElementById('alert-list-container');
             if(!container) return;
             container.innerHTML = '';
             
-            const alertas = cuentas.filter(c => c.alert);
+            const alertas = cuentas.filter(c => c.alert === '💻');
             
             if (alertas.length === 0) {
                 container.innerHTML = '<div style="text-align:center; padding: 20px; font-size:11px; color:var(--text-muted);">No hay cuentas en monitoreo</div>';
                 return;
             }
 
-            const sessions = ['Tokio', 'Londres', 'Nueva York'];
-            const systems = ['1', '2', '3', '4'];
-            const zones = ['A', 'B', 'C', 'D'];
+            // Agrupar cuentas
+            const sessionsMap = {};
+            alertas.forEach(c => {
+                // Separar por comas por si tienen múltiples valores (ej. "1, 2")
+                const cSessions = (c.session || 'Tokio').split(',').map(s => s.trim()).filter(Boolean);
+                const cSystems = (c.system || '1').split(',').map(s => s.trim()).filter(Boolean);
+                const cZones = (c.zone || 'A').split(',').map(s => s.trim()).filter(Boolean);
 
-            sessions.forEach(session => {
-                const sessionDiv = document.createElement('div');
-                sessionDiv.className = 'diagram-session';
-                
-                sessionDiv.innerHTML = `<div class="session-header">${session}</div>`;
-                
-                systems.forEach(system => {
-                    const systemDiv = document.createElement('div');
-                    systemDiv.className = 'diagram-system-row';
-                    systemDiv.innerHTML = `<div class="system-header">${system}</div>`;
-                    
-                    const zonesContainer = document.createElement('div');
-                    zonesContainer.className = 'diagram-zones-container';
-                    
-                    zones.forEach(zone => {
-                        const zoneCol = document.createElement('div');
-                        zoneCol.className = 'diagram-zone-col';
-                        zoneCol.innerHTML = `<div class="zone-header">Zona ${zone}</div>`;
-                        
-                        const dropzone = document.createElement('div');
-                        dropzone.className = 'zone-dropzone';
-                        dropzone.dataset.session = session;
-                        dropzone.dataset.system = system;
-                        dropzone.dataset.zone = zone;
-                        
-                        // Filtrar cuentas para esta combinación
-                        const cuentasEnZona = alertas.filter(c => {
-                            const cSessions = (c.session || '').split(',').map(s => s.trim());
-                            const cSystems = (c.system || '').split(',').map(s => s.trim());
-                            const cZones = (c.zone || '').split(',').map(s => s.trim());
-                            return cSessions.includes(session) && cSystems.includes(system) && cZones.includes(zone);
+                cSessions.forEach(sess => {
+                    if (!sessionsMap[sess]) sessionsMap[sess] = {};
+                    cSystems.forEach(sys => {
+                        if (!sessionsMap[sess][sys]) sessionsMap[sess][sys] = {};
+                        cZones.forEach(zone => {
+                            if (!sessionsMap[sess][sys][zone]) sessionsMap[sess][sys][zone] = [];
+                            sessionsMap[sess][sys][zone].push(c);
                         });
+                    });
+                });
+            });
 
-                        cuentasEnZona.forEach(c => {
+            const treeContainer = document.createElement('div');
+            treeContainer.className = 'tree-container';
+
+            for (const session in sessionsMap) {
+                const sessionDiv = document.createElement('div');
+                sessionDiv.className = 'tree-session';
+                
+                const sessionLabel = document.createElement('div');
+                sessionLabel.className = 'tree-session-label';
+                sessionLabel.innerText = session;
+                sessionDiv.appendChild(sessionLabel);
+
+                const systemsContainer = document.createElement('div');
+                systemsContainer.className = 'tree-systems';
+
+                for (const system in sessionsMap[session]) {
+                    const systemDiv = document.createElement('div');
+                    systemDiv.className = 'tree-system';
+
+                    const systemLabel = document.createElement('div');
+                    systemLabel.className = 'tree-system-label';
+                    systemLabel.innerText = system;
+                    systemDiv.appendChild(systemLabel);
+
+                    const zonesContainer = document.createElement('div');
+                    zonesContainer.className = 'tree-zones';
+
+                    for (const zone in sessionsMap[session][system]) {
+                        const zoneDiv = document.createElement('div');
+                        zoneDiv.className = 'tree-zone';
+
+                        const zoneLabel = document.createElement('div');
+                        zoneLabel.className = 'tree-zone-label';
+                        zoneLabel.innerText = zone;
+                        zoneDiv.appendChild(zoneLabel);
+
+                        const accountsContainer = document.createElement('div');
+                        accountsContainer.className = 'tree-accounts';
+                        accountsContainer.dataset.session = session;
+                        accountsContainer.dataset.system = system;
+                        accountsContainer.dataset.zone = zone;
+
+                        let totalCap = 0;
+                        
+                        // Ordenar cuentas según su propiedad `order`
+                        sessionsMap[session][system][zone].sort((a, b) => (a.order || 0) - (b.order || 0)).forEach(c => {
+                            totalCap += Number(c.capital) || 0;
+
                             const item = document.createElement('div');
-                            item.className = 'diagram-account';
+                            item.className = 'account-item';
                             item.dataset.uid = c._uid;
-                            
+
                             const empColor = empresas.find(e => e.name === c.name)?.color || 'var(--border-color)';
                             const empTextColor = getContrastColor(empColor);
-                            
+
                             let dailyVal = Number(c.dailyActual) || 0;
                             let dailyBg = dailyVal > 0 ? colores.pos : (dailyVal < 0 ? colores.neg : 'var(--check-bg)');
                             let dailyColor = dailyVal !== 0 ? '#ffffff' : 'var(--text-muted)';
@@ -855,69 +879,85 @@
                                 </span>
                                 <div class="acc-daily" style="background:${dailyBg}; color:${dailyColor};" title="Registrar rendimiento">${dailyText}</div>
                             `;
-                            
+
                             item.querySelector('.acc-daily').onclick = (e) => {
                                 e.stopPropagation();
                                 const idx = cuentas.findIndex(acc => acc._uid === c._uid);
                                 openDailyEditModal(idx);
                             };
 
-                            dropzone.appendChild(item);
+                            accountsContainer.appendChild(item);
                         });
-                        
-                        zoneCol.appendChild(dropzone);
-                        zonesContainer.appendChild(zoneCol);
-                    });
+
+                        zoneDiv.appendChild(accountsContainer);
+
+                        const totalDiv = document.createElement('div');
+                        totalDiv.className = 'tree-total';
+                        totalDiv.innerText = getCurrencyStr(totalCap);
+                        zoneDiv.appendChild(totalDiv);
+
+                        zonesContainer.appendChild(zoneDiv);
+                    }
                     
                     systemDiv.appendChild(zonesContainer);
-                    sessionDiv.appendChild(systemDiv);
-                });
+                    systemsContainer.appendChild(systemDiv);
+                }
                 
-                container.appendChild(sessionDiv);
-            });
-
-            // Inicializar Sortable en cada dropzone
-            if (!window.sortableDiagramInitialized) {
-                document.querySelectorAll('.zone-dropzone').forEach(dropzone => {
-                    new Sortable(dropzone, {
-                        group: 'shared',
-                        animation: 150,
-                        ghostClass: 'sortable-ghost',
-                        chosenClass: 'sortable-chosen',
-                        onEnd: function(evt) {
-                            const isCtrl = evt.originalEvent.ctrlKey || evt.originalEvent.metaKey;
-                            const item = evt.item;
-                            const uid = item.dataset.uid;
-                            const toZone = evt.to.dataset.zone;
-                            const toSession = evt.to.dataset.session;
-                            const toSystem = evt.to.dataset.system;
-                            
-                            const accIndex = cuentas.findIndex(c => c._uid === uid);
-                            if (accIndex === -1) return;
-
-                            if (isCtrl) {
-                                // Duplicar
-                                const newAcc = JSON.parse(JSON.stringify(cuentas[accIndex]));
-                                newAcc._uid = Math.random().toString(36).substr(2, 9);
-                                newAcc.session = toSession;
-                                newAcc.system = toSystem;
-                                newAcc.zone = toZone;
-                                cuentas.push(newAcc);
-                            } else {
-                                // Mover (actualizar propiedad)
-                                cuentas[accIndex].session = toSession;
-                                cuentas[accIndex].system = toSystem;
-                                cuentas[accIndex].zone = toZone;
-                            }
-                            
-                            guardarYRenderizar();
-                        }
-                    });
-                });
-                window.sortableDiagramInitialized = true;
+                sessionDiv.appendChild(systemsContainer);
+                treeContainer.appendChild(sessionDiv);
             }
 
-            // Sección de Mantenimiento (al final del diagrama)
+            container.appendChild(treeContainer);
+
+            // Inicializar SortableJS en cada contenedor de cuentas
+            document.querySelectorAll('.tree-accounts').forEach(accContainer => {
+                new Sortable(accContainer, {
+                    group: 'shared',
+                    animation: 150,
+                    ghostClass: 'sortable-ghost',
+                    chosenClass: 'sortable-chosen',
+                    onEnd: function(evt) {
+                        // Manejo del Ctrl para duplicar
+                        const originalEvent = evt.originalEvent;
+                        const isCtrl = originalEvent ? (originalEvent.ctrlKey || originalEvent.metaKey) : false;
+
+                        const uid = evt.item.dataset.uid;
+                        const toZone = evt.to.dataset.zone;
+                        const toSystem = evt.to.dataset.system;
+                        const toSession = evt.to.dataset.session;
+
+                        const accIndex = cuentas.findIndex(c => c._uid === uid);
+                        if (accIndex === -1) return;
+
+                        if (isCtrl) {
+                            // Duplicar
+                            const newAcc = JSON.parse(JSON.stringify(cuentas[accIndex]));
+                            newAcc._uid = Math.random().toString(36).substr(2, 9);
+                            newAcc.session = toSession;
+                            newAcc.system = toSystem;
+                            newAcc.zone = toZone;
+                            newAcc.order = 999; // Al final
+                            cuentas.push(newAcc);
+                        } else {
+                            // Mover
+                            cuentas[accIndex].session = toSession;
+                            cuentas[accIndex].system = toSystem;
+                            cuentas[accIndex].zone = toZone;
+                        }
+
+                        // Actualizar el orden de los elementos en el contenedor destino
+                        Array.from(evt.to.children).forEach((child, idx) => {
+                            const childUid = child.dataset.uid;
+                            const acc = cuentas.find(c => c._uid === childUid);
+                            if (acc) acc.order = idx;
+                        });
+
+                        guardarYRenderizar();
+                    }
+                });
+            });
+
+            // Sección de Mantenimiento
             const mantenimiento = cuentas.filter(c => {
                 const days = getDaysDiff(c.lastActivity);
                 return days >= 15 && days <= 30; 
@@ -932,7 +972,7 @@
                 mantenimiento.forEach(c => {
                     const originalIndex = cuentas.indexOf(c);
                     const item = document.createElement('div');
-                    item.className = 'diagram-account'; 
+                    item.className = 'account-item'; 
                     item.style.margin = '4px 0';
                     
                     item.onclick = () => openEditModal(originalIndex);
@@ -969,8 +1009,6 @@
             
             const empColor = empresas.find(e => e.name === cuenta.name)?.color || 'var(--border-color)';
             const empTextColor = getContrastColor(empColor);
-            const modColor = getModColor(cuenta.modality);
-            const modTextColor = getContrastColor(modColor);
 
             let avatarHtml = '';
             if (cuenta.investor) {
@@ -993,7 +1031,6 @@
             document.getElementById('btn-add-op').style.display = 'none';
             document.getElementById('btn-clear-ops').style.display = 'none';
 
-            // Reusar contenedor de operaciones para el input único
             const opsContainer = document.getElementById('ops-container');
             opsContainer.innerHTML = `<div class="op-row"><input type="number" step="0.1" id="modal-single-input" value="${cuenta.actual || 0}"></div>`;
             
@@ -1030,7 +1067,6 @@
             document.getElementById('btn-add-op').style.display = 'block';
             document.getElementById('btn-clear-ops').style.display = 'block';
 
-            // Cargar operaciones existentes o crear 5 por defecto
             const ops = cuenta.dailyOps || [];
             const opsContainer = document.getElementById('ops-container');
             opsContainer.innerHTML = '';
@@ -1082,7 +1118,6 @@
             totalVal.style.color = displayTotal > 0 ? colores.pos : (displayTotal < 0 ? colores.neg : 'var(--text-main)');
         }
 
-        // Escuchar cambio de tipo de moneda para recalcular
         document.getElementById('daily-input-type').addEventListener('change', updateModalTotal);
 
         function closeEditModal() {
@@ -2044,7 +2079,7 @@
             const defaultPlatform = plataformas.length > 0 ? plataformas[0].name : "MT5";
             
             cuentas.push({ 
-                _uid: Math.random().toString(36).substr(2, 9), id: "", visible: true, name: defaultCompany, investor: "", platform: defaultPlatform, session: "Tokio", system: "1", zone: "A", capital: "", cost: 0, risk: 0, dailyLimit: null, startDate: fechaStr, lastActivity: fechaStr, modality: defaultModality, status: "En curso ⏳", actual: 0, min: -10, max: 10, notes: "", url: "", alert: "", news: false, dailyActual: 0, dailyOps: [] 
+                _uid: Math.random().toString(36).substr(2, 9), id: "", visible: true, name: defaultCompany, investor: "", platform: defaultPlatform, session: "Tokio", system: "1", zone: "A", capital: "", cost: 0, risk: 0, dailyLimit: null, startDate: fechaStr, lastActivity: fechaStr, modality: defaultModality, status: "En curso ⏳", actual: 0, min: -10, max: 10, notes: "", url: "", alert: "", news: false, dailyActual: 0, dailyOps: [], order: 999 
             });
             guardarYRenderizar();
         }
