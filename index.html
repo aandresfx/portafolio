@@ -81,13 +81,13 @@
         .container.show-table { grid-template-areas: "chart" "table"; }
         
         .container.show-alerts { 
-            grid-template-columns: minmax(0, 1fr) 420px; 
+            grid-template-columns: minmax(0, 1fr) 620px; 
             grid-template-areas: "chart alerts"; 
             align-items: start;
         }
         
         .container.show-table.show-alerts { 
-            grid-template-columns: minmax(0, 1fr) 420px; 
+            grid-template-columns: minmax(0, 1fr) 620px; 
             grid-template-areas: "chart alerts" "table table"; 
         }
 
@@ -332,36 +332,41 @@
         .modal-actions { display: flex; gap: 10px; justify-content: center; margin-top: 5px; flex-wrap: wrap; }
         .modal-actions .toggle-btn { flex: 1; padding: 10px; min-width: 80px; }
 
-        /* --- DIAGRAMA DE MONITOREO (HOY) EN FORMATO ÁRBOL --- */
+        /* --- PANEL HOY --- */
         #alert-list-container {
-            flex-grow: 1;
-            overflow: auto; 
-            display: flex;
-            flex-direction: column;
-            padding-right: 5px;
-            padding-bottom: 20px;
+            flex-grow: 1; overflow: auto; display: flex; flex-direction: column;
+            padding-right: 5px; padding-bottom: 20px;
         }
 
-        .tree-container { display: flex; flex-direction: column; border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; background: var(--card-bg); margin-bottom: 15px; }
-        .tree-session { display: flex; border-bottom: 1px solid var(--border-color); }
-        .tree-session:last-child { border-bottom: none; }
-        .tree-session-label { width: 35px; display: flex; align-items: center; justify-content: center; border-right: 1px solid var(--border-color); background: var(--hover-bg); writing-mode: vertical-rl; text-orientation: mixed; font-weight: bold; font-size: 11px; text-transform: uppercase; padding: 5px; }
-        .tree-systems { display: flex; flex-direction: column; flex: 1; }
+        .tree-container { display: flex; flex-direction: column; gap: 12px; margin-bottom: 15px; }
+        .tree-session { display: flex; flex-direction: column; border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; background: var(--card-bg); }
+        .tree-session-label {
+            padding: 6px 12px; background: var(--hover-bg); border-bottom: 1px solid var(--border-color);
+            font-weight: 800; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted);
+        }
+        .tree-systems { display: flex; flex-direction: column; }
         .tree-system { display: flex; border-bottom: 1px solid var(--border-color); }
         .tree-system:last-child { border-bottom: none; }
-        .tree-system-label { width: 35px; display: flex; align-items: center; justify-content: center; border-right: 1px solid var(--border-color); background: var(--hover-bg); writing-mode: vertical-rl; text-orientation: mixed; font-weight: bold; font-size: 11px; padding: 5px; }
-        .tree-zones { display: flex; flex-direction: column; flex: 1; }
+        .tree-system-label { width: 26px; display: flex; align-items: center; justify-content: center; border-right: 1px solid var(--border-color); background: var(--hover-bg); font-weight: bold; font-size: 11px; }
+        .tree-zones { display: flex; flex-direction: column; flex: 1; min-width: 0; }
         .tree-zone { display: flex; border-bottom: 1px solid var(--border-color); }
         .tree-zone:last-child { border-bottom: none; }
-        .tree-zone-label { width: 30px; display: flex; align-items: center; justify-content: center; border-right: 1px solid var(--border-color); background: var(--card-bg); font-weight: bold; font-size: 11px; }
-        .tree-accounts { flex: 1; display: flex; flex-direction: column; background: var(--bg-color); padding: 3px; min-height: 34px; gap: 3px;}
-        .tree-total { width: 70px; display: flex; align-items: center; justify-content: center; border-left: 1px solid var(--border-color); background: var(--hover-bg); font-size: 11px; font-weight: bold; color: var(--text-main); }
+        .tree-zone-label { width: 26px; display: flex; align-items: center; justify-content: center; border-right: 1px solid var(--border-color); background: var(--card-bg); font-weight: bold; font-size: 11px; }
+        .tree-accounts { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg-color); padding: 3px; min-height: 34px; gap: 3px; }
 
-        .account-item { display: flex; align-items: center; gap: 4px; padding: 3px 5px; background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 4px; font-size: 10px; cursor: grab; user-select: none; }
+        .account-item { display: flex; align-items: center; gap: 6px; padding: 3px 6px; background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 4px; font-size: 10px; cursor: grab; user-select: none; }
         .account-item:active { cursor: grabbing; }
         .account-item:hover { border-color: #4299e1; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
-        .acc-name { font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 75px; }
-        .acc-daily { margin-left: auto; font-weight: bold; padding: 2px 4px; border-radius: 3px; font-size: 9px; cursor: pointer;}
+
+        .acc-avatar { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--border-color); background: var(--input-bg); display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: bold; color: var(--text-muted); overflow: hidden; flex-shrink: 0; }
+        .acc-name { font-weight: bold; white-space: nowrap; flex-shrink: 0; }
+        .acc-cap { color: var(--text-muted); min-width: 54px; white-space: nowrap; }
+        .acc-actual { font-weight: bold; min-width: 40px; white-space: nowrap; }
+        .acc-mod { border-radius: 3px; padding: 1px 5px; font-size: 9px; font-weight: bold; white-space: nowrap; }
+        .acc-news { width: 12px; text-align: center; font-size: 10px; flex-shrink: 0; }
+        .acc-limit { color: #e53e3e; font-weight: bold; min-width: 22px; white-space: nowrap; }
+        .acc-risk-usd, .acc-risk-pct { color: var(--text-muted); text-align: right; min-width: 36px; white-space: nowrap; }
+        .acc-daily { margin-left: auto; min-width: 54px; text-align: center; font-weight: bold; padding: 3px 6px; border-radius: 3px; font-size: 10px; cursor: pointer; }
 
         .sortable-ghost { opacity: 0.4; border: 2px dashed #4299e1; background: rgba(66, 153, 225, 0.1); }
         .sortable-chosen { background: rgba(66, 153, 225, 0.2); }
@@ -466,7 +471,7 @@
             </div>
         </div>
 
-        <!-- Panel de Monitoreo (HOY) - DIAGRAMA ÁRBOL -->
+        <!-- Panel de Monitoreo (HOY) -->
         <div class="panel-alertas glass-panel" id="panel-alertas">
             <div class="panel-header">
                 <div style="width: 30px;"></div>
@@ -780,7 +785,7 @@
             return diffDays;
         }
 
-        // --- DIAGRAMA DE MONITOREO (HOY) EN FORMATO ÁRBOL ---
+        // --- PANEL HOY ---
         function renderAlertPanel() {
             const container = document.getElementById('alert-list-container');
             if(!container) return;
@@ -819,7 +824,8 @@
             for (const session in sessionsMap) {
                 const sessionDiv = document.createElement('div');
                 sessionDiv.className = 'tree-session';
-                
+
+                // Subtítulo de la sesión
                 const sessionLabel = document.createElement('div');
                 sessionLabel.className = 'tree-session-label';
                 sessionLabel.innerText = session;
@@ -855,28 +861,61 @@
                         accountsContainer.dataset.system = system;
                         accountsContainer.dataset.zone = zone;
 
-                        let totalCap = 0;
-                        
-                        // Ordenar cuentas según su propiedad `order`
                         sessionsMap[session][system][zone].sort((a, b) => (a.order || 0) - (b.order || 0)).forEach(c => {
-                            totalCap += Number(c.capital) || 0;
-
                             const item = document.createElement('div');
                             item.className = 'account-item';
                             item.dataset.uid = c._uid;
 
+                            // Empresa
                             const empColor = empresas.find(e => e.name === c.name)?.color || 'var(--border-color)';
                             const empTextColor = getContrastColor(empColor);
 
-                            let dailyVal = Number(c.dailyActual) || 0;
-                            let dailyBg = dailyVal > 0 ? colores.pos : (dailyVal < 0 ? colores.neg : 'var(--check-bg)');
-                            let dailyColor = dailyVal !== 0 ? '#ffffff' : 'var(--text-muted)';
-                            let dailyText = dailyVal > 0 ? `▲ ${dailyVal.toFixed(1)}%` : (dailyVal < 0 ? `▼ ${Math.abs(dailyVal).toFixed(1)}%` : '0.0%');
+                            // Avatar del inversor
+                            const inv = inversores.find(i => i.name === c.investor);
+                            let avatarHtml;
+                            if (inv && inv.avatar) {
+                                avatarHtml = `<div class="acc-avatar" title="${inv.name}"><img src="${inv.avatar}" alt="${inv.name}" style="width:100%;height:100%;object-fit:cover;"></div>`;
+                            } else if (c.investor) {
+                                avatarHtml = `<div class="acc-avatar" title="${c.investor}">${c.investor.charAt(0).toUpperCase()}</div>`;
+                            } else {
+                                avatarHtml = `<div class="acc-avatar"></div>`;
+                            }
+
+                            // % actual
+                            const actualVal = Number(c.actual) || 0;
+                            const actualColor = actualVal > 0 ? colores.pos : (actualVal < 0 ? colores.neg : 'var(--text-muted)');
+
+                            // Modalidad (con el color definido en Modalidades)
+                            let modHtml = '';
+                            if (c.modality) {
+                                const modBg = getModColor(c.modality);
+                                const modFg = getContrastColor(modBg);
+                                const modStyle = modBg === 'transparent'
+                                    ? 'background:#e2e8f0; color:#1a202c;'
+                                    : `background-color:${modBg}; color:${modFg};`;
+                                modHtml = `<span class="acc-mod" style="${modStyle}" title="Modalidad">${c.modality}</span>`;
+                            }
+
+                            // Disminución máxima, riesgo USD y riesgo %
+                            const hasLimit = c.dailyLimit !== null && c.dailyLimit !== undefined && c.dailyLimit !== '';
+                            const riskUsd = (Number(c.capital) || 0) * (Number(c.risk) || 0) / 100;
+
+                            // Total del día
+                            const dailyVal = Number(c.dailyActual) || 0;
+                            const dailyBg = dailyVal > 0 ? colores.pos : (dailyVal < 0 ? colores.neg : 'var(--check-bg)');
+                            const dailyColor = dailyVal !== 0 ? '#ffffff' : 'var(--text-muted)';
+                            const dailyText = dailyVal > 0 ? `▲ ${dailyVal.toFixed(1)}%` : (dailyVal < 0 ? `▼ ${Math.abs(dailyVal).toFixed(1)}%` : '0.0%');
 
                             item.innerHTML = `
-                                <span class="acc-name" style="background-color: ${empColor}; color: ${empTextColor}; padding: 2px 4px; border-radius: 3px;">
-                                    ${c.name}<sup>${c.id}</sup>
-                                </span>
+                                ${avatarHtml}
+                                <span class="acc-name" style="background-color:${empColor}; color:${empTextColor}; padding:2px 4px; border-radius:3px;">${c.name}<sup>${c.id}</sup></span>
+                                <span class="acc-cap">${getCurrencyStr(c.capital)}</span>
+                                <span class="acc-actual" style="color:${actualColor};">${getPercentStr(actualVal, 1)}</span>
+                                ${modHtml}
+                                <span class="acc-news" title="Noticia">${c.news ? '📰' : ''}</span>
+                                <span class="acc-limit" title="Disminución máxima diaria">${hasLimit ? getSmartPercentStr(c.dailyLimit) : ''}</span>
+                                <span class="acc-risk-usd" title="Riesgo USD">${c.risk ? getCurrencyStr(riskUsd) : ''}</span>
+                                <span class="acc-risk-pct" title="Riesgo %">${c.risk ? getSmartPercentStr(c.risk) : ''}</span>
                                 <div class="acc-daily" style="background:${dailyBg}; color:${dailyColor};" title="Registrar rendimiento">${dailyText}</div>
                             `;
 
@@ -890,12 +929,6 @@
                         });
 
                         zoneDiv.appendChild(accountsContainer);
-
-                        const totalDiv = document.createElement('div');
-                        totalDiv.className = 'tree-total';
-                        totalDiv.innerText = getCurrencyStr(totalCap);
-                        zoneDiv.appendChild(totalDiv);
-
                         zonesContainer.appendChild(zoneDiv);
                     }
                     
@@ -1888,11 +1921,61 @@
             });
         }
 
+        // --- IDs ÚNICOS POR EMPRESA + INVERSOR ---
+        function normKey(v) { return String(v ?? '').trim().toLowerCase(); }
+
+        // ¿Ya existe otra cuenta con la misma Empresa + Inversor + ID?
+        function isIdTaken(id, name, investor, excludeUid) {
+            return cuentas.some(c =>
+                c._uid !== excludeUid &&
+                normKey(c.name) === normKey(name) &&
+                normKey(c.investor) === normKey(investor) &&
+                normKey(c.id) === normKey(id)
+            );
+        }
+
+        // Próximo ID libre dentro de esa Empresa + Inversor
+        function getNextId(name, investor, excludeUid) {
+            let max = 0;
+            cuentas.forEach(c => {
+                if (c._uid !== excludeUid && normKey(c.name) === normKey(name) && normKey(c.investor) === normKey(investor)) {
+                    const n = parseInt(c.id, 10);
+                    if (!isNaN(n) && n > max) max = n;
+                }
+            });
+            return String(max + 1);
+        }
+
         // --- ACCIONES ---
         function actualizarDato(index, campo, valor) {
-            cuentas[index][campo] = valor;
+            const c = cuentas[index];
+            let rerenderTable = false;
+
+            if (campo === 'id') {
+                valor = String(valor).trim();
+                if (!valor) {
+                    valor = getNextId(c.name, c.investor, c._uid);
+                    rerenderTable = true;
+                } else if (isIdTaken(valor, c.name, c.investor, c._uid)) {
+                    alert(`Ya existe la cuenta ${c.name}${c.investor ? ' de ' + c.investor : ''} con ID ${valor}.`);
+                    renderTabla();
+                    return;
+                }
+            }
+
+            // Si cambia empresa o inversor y el ID choca, se asigna el siguiente libre
+            if (campo === 'name' || campo === 'investor') {
+                const newName = campo === 'name' ? valor : c.name;
+                const newInv = campo === 'investor' ? valor : c.investor;
+                if (!String(c.id).trim() || isIdTaken(c.id, newName, newInv, c._uid)) {
+                    c.id = getNextId(newName, newInv, c._uid);
+                    rerenderTable = true;
+                }
+            }
+
+            c[campo] = valor;
             localStorage.setItem('misCuentasPro', JSON.stringify(cuentas));
-            
+
             if (campo === 'capital' || campo === 'risk') {
                 const tr = document.querySelectorAll('#tabla-datos tbody tr')[index];
                 if (tr) {
@@ -1901,13 +1984,14 @@
                     if (usdIndex > -1) {
                         const usdInput = tr.children[usdIndex].querySelector('input');
                         if (usdInput) {
-                            let usdVal = (Number(cuentas[index].capital) || 0) * (Number(cuentas[index].risk) || 0) / 100;
+                            let usdVal = (Number(c.capital) || 0) * (Number(c.risk) || 0) / 100;
                             usdInput.value = getCurrencyStr(usdVal);
                         }
                     }
                 }
             }
-            
+
+            if (rerenderTable) renderTabla();
             renderGrafico();
             populateFilters(); 
             if (showAlerts) renderAlertPanel();
@@ -2079,7 +2163,7 @@
             const defaultPlatform = plataformas.length > 0 ? plataformas[0].name : "MT5";
             
             cuentas.push({ 
-                _uid: Math.random().toString(36).substr(2, 9), id: "", visible: true, name: defaultCompany, investor: "", platform: defaultPlatform, session: "Tokio", system: "1", zone: "A", capital: "", cost: 0, risk: 0, dailyLimit: null, startDate: fechaStr, lastActivity: fechaStr, modality: defaultModality, status: "En curso ⏳", actual: 0, min: -10, max: 10, notes: "", url: "", alert: "", news: false, dailyActual: 0, dailyOps: [], order: 999 
+                _uid: Math.random().toString(36).substr(2, 9), id: getNextId(defaultCompany, "", null), visible: true, name: defaultCompany, investor: "", platform: defaultPlatform, session: "Tokio", system: "1", zone: "A", capital: "", cost: 0, risk: 0, dailyLimit: null, startDate: fechaStr, lastActivity: fechaStr, modality: defaultModality, status: "En curso ⏳", actual: 0, min: -10, max: 10, notes: "", url: "", alert: "", news: false, dailyActual: 0, dailyOps: [], order: 999 
             });
             guardarYRenderizar();
         }
@@ -2247,6 +2331,7 @@
             localStorage.setItem('misModalidades', JSON.stringify(modalidades));
             renderTabla();
             renderGrafico();
+            renderAlertPanel();
         }
 
         function eliminarModalidad(index) {
