@@ -366,10 +366,14 @@
         .acc-name { font-weight: bold; white-space: nowrap; flex-shrink: 0; }
         .acc-cap { color: var(--text-muted); min-width: 54px; white-space: nowrap; }
         .acc-actual { font-weight: bold; min-width: 40px; white-space: nowrap; }
-        .acc-mod { border-radius: 3px; padding: 1px 5px; font-size: 9px; font-weight: bold; white-space: nowrap; }
+        .acc-mod { border-radius: 3px; padding: 1px 5px; font-size: 9px; font-weight: bold; white-space: nowrap; min-width: 52px; text-align: center; box-sizing: border-box; }
         .acc-news { width: 12px; text-align: center; font-size: 10px; flex-shrink: 0; }
         .acc-limit { color: #e53e3e; font-weight: bold; min-width: 22px; white-space: nowrap; }
-        .acc-risk-usd, .acc-risk-pct { color: var(--text-muted); text-align: right; min-width: 36px; white-space: nowrap; }
+        .acc-risk { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 100px; padding: 2px 6px; border-radius: 4px; box-sizing: border-box; font-weight: bold; white-space: nowrap; }
+        .acc-risk.on { background: rgba(229, 62, 62, 0.22); border: 1px solid #e53e3e; color: var(--text-main); }
+        .acc-remove { width: 14px; background: transparent; border: none; color: var(--text-muted); cursor: pointer; font-size: 11px; padding: 0; flex-shrink: 0; }
+        .acc-remove:hover { color: #e53e3e; }
+        .acc-remove.off { visibility: hidden; pointer-events: none; }
         .acc-daily { margin-left: auto; min-width: 54px; text-align: center; font-weight: bold; padding: 3px 6px; border-radius: 3px; font-size: 10px; cursor: pointer; }
 
         .sortable-ghost { opacity: 0.4; border: 2px dashed #4299e1; background: rgba(66, 153, 225, 0.1); }
@@ -677,6 +681,68 @@
             if (!c._uid) c._uid = Math.random().toString(36).substr(2, 9);
         });
 
+        // --- UBICACIONES EN "HOY" (una cuenta puede tener varias: Sesión / Sistema / Zona) ---
+        function genId() { return Math.random().toString(36).substr(2, 9); }
+
+        function splitList(v, def) {
+            const a = String(v ?? '').split(',').map(x => x.trim()).filter(Boolean);
+            return a.length ? a : [def];
+        }
+
+        function buildPlacements(c) {
+            const out = [];
+            const base = Number(c.order) || 0;
+            splitList(c.session, 'Tokio').forEach(se =>
+                splitList(c.system, '1').forEach(sy =>
+                    splitList(c.zone, 'A').forEach(z =>
+                        out.push({ id: genId(), session: se, system: sy, zone: z, order: base }))));
+            return out;
+        }
+
+        // Mantiene los textos Sesión/Sistema/Zona de la tabla en sintonía con las ubicaciones
+        function syncPlacementStrings(c) {
+            if (!Array.isArray(c.placements) || !c.placements.length) return;
+            const uniq = k => [...new Set(c.placements.map(p => p[k]))];
+            c.session = uniq('session').join(', ');
+            c.system = uniq('system').join(', ');
+            c.zone = uniq('zone').join(', ');
+        }
+
+        cuentas.forEach(c => {
+            if (!Array.isArray(c.placements) || !c.placements.length) c.placements = buildPlacements(c);
+            c.placements.forEach(p => { if (!p.id) p.id = genId(); });
+            syncPlacementStrings(c);
+        });
+
+        // Fusiona duplicados antiguos (copias creadas con Ctrl+arrastrar): misma Empresa + Inversor + ID + Capital + Inicio
+        (function mergeDuplicateAccounts() {
+            const groups = {};
+            cuentas.forEach(c => {
+                if (!String(c.id).trim()) return;
+                const k = [c.name, c.investor, c.id, c.capital, c.startDate].map(normKey).join('|');
+                (groups[k] = groups[k] || []).push(c);
+            });
+            const remove = new Set();
+            Object.values(groups).forEach(list => {
+                if (list.length < 2) return;
+                const keeper = list.find(c => Number(c.dailyActual) !== 0) || list[0];
+                list.forEach(c => {
+                    if (c === keeper) return;
+                    c.placements.forEach(p => {
+                        if (!keeper.placements.some(q => q.session === p.session && q.system === p.system && q.zone === p.zone)) {
+                            keeper.placements.push(p);
+                        }
+                    });
+                    remove.add(c);
+                });
+                syncPlacementStrings(keeper);
+            });
+            if (remove.size) {
+                cuentas = cuentas.filter(c => !remove.has(c));
+                localStorage.setItem('misCuentasPro', JSON.stringify(cuentas));
+            }
+        })();
+
         let empresas = JSON.parse(localStorage.getItem('misEmpresas')) || [
             { name: "FTMO", color: "#3182ce" },
             { name: "Darwinex", color: "#4a5568" },
@@ -812,11 +878,32 @@
             return `rgba(${r}, ${g}, ${b}, ${alpha})`;
         }
 
+        // --- ORDEN DE SESIONES / SISTEMAS / ZONAS ---
+        // (funciones, no const/let, para que estén disponibles al ejecutar initUI())
+        function sortSessions(a, b) {
+            const order = ['sidney', 'sídney', 'sydney', 'tokio', 'tokyo', 'londres', 'london', 'nueva york', 'new york'];
+            const ia = order.indexOf(normKey(a)), ib = order.indexOf(normKey(b));
+            const ra = ia === -1 ? 999 : ia, rb = ib === -1 ? 999 : ib;
+            if (ra !== rb) return ra - rb;
+            return String(a).localeCompare(String(b), 'es');
+        }
+        function naturalSort(a, b) {
+            return String(a).localeCompare(String(b), 'es', { numeric: true });
+        }
+
         // --- PANEL HOY ---
         function renderAlertPanel() {
             const container = document.getElementById('alert-list-container');
             if(!container) return;
             container.innerHTML = '';
+
+            // Toda cuenta debe tener sus ubicaciones
+            cuentas.forEach(c => {
+                if (!Array.isArray(c.placements) || !c.placements.length) {
+                    c.placements = buildPlacements(c);
+                    syncPlacementStrings(c);
+                }
+            });
             
             const alertas = cuentas.filter(c => c.alert === '💻');
             
@@ -825,34 +912,25 @@
                 return;
             }
 
-            // Agrupar cuentas
+            // Agrupar ubicaciones: Sesión > Sistema > Zona (la cuenta es siempre la misma)
             const sessionsMap = {};
             alertas.forEach(c => {
-                // Separar por comas por si tienen múltiples valores (ej. "1, 2")
-                const cSessions = (c.session || 'Tokio').split(',').map(s => s.trim()).filter(Boolean);
-                const cSystems = (c.system || '1').split(',').map(s => s.trim()).filter(Boolean);
-                const cZones = (c.zone || 'A').split(',').map(s => s.trim()).filter(Boolean);
-
-                cSessions.forEach(sess => {
-                    if (!sessionsMap[sess]) sessionsMap[sess] = {};
-                    cSystems.forEach(sys => {
-                        if (!sessionsMap[sess][sys]) sessionsMap[sess][sys] = {};
-                        cZones.forEach(zone => {
-                            if (!sessionsMap[sess][sys][zone]) sessionsMap[sess][sys][zone] = [];
-                            sessionsMap[sess][sys][zone].push(c);
-                        });
-                    });
+                c.placements.forEach(p => {
+                    if (!sessionsMap[p.session]) sessionsMap[p.session] = {};
+                    if (!sessionsMap[p.session][p.system]) sessionsMap[p.session][p.system] = {};
+                    if (!sessionsMap[p.session][p.system][p.zone]) sessionsMap[p.session][p.system][p.zone] = [];
+                    sessionsMap[p.session][p.system][p.zone].push({ c, p });
                 });
             });
 
             const treeContainer = document.createElement('div');
             treeContainer.className = 'tree-container';
 
-            for (const session in sessionsMap) {
+            Object.keys(sessionsMap).sort(sortSessions).forEach(session => {
                 const sessionDiv = document.createElement('div');
                 sessionDiv.className = 'tree-session';
 
-                // Subtítulo de la sesión
+                // Subtítulo y color de la sesión
                 const sessColor = getSessionColor(session);
                 sessionDiv.style.borderLeft = `4px solid ${sessColor}`;
 
@@ -866,7 +944,8 @@
                 const systemsContainer = document.createElement('div');
                 systemsContainer.className = 'tree-systems';
 
-                for (const system in sessionsMap[session]) {
+                // Sistemas de menor a mayor
+                Object.keys(sessionsMap[session]).sort(naturalSort).forEach(system => {
                     const systemDiv = document.createElement('div');
                     systemDiv.className = 'tree-system';
 
@@ -878,7 +957,8 @@
                     const zonesContainer = document.createElement('div');
                     zonesContainer.className = 'tree-zones';
 
-                    for (const zone in sessionsMap[session][system]) {
+                    // Zonas de A hacia D
+                    Object.keys(sessionsMap[session][system]).sort(naturalSort).forEach(zone => {
                         const zoneDiv = document.createElement('div');
                         zoneDiv.className = 'tree-zone';
 
@@ -893,89 +973,106 @@
                         accountsContainer.dataset.system = system;
                         accountsContainer.dataset.zone = zone;
 
-                        sessionsMap[session][system][zone].sort((a, b) => (a.order || 0) - (b.order || 0)).forEach(c => {
-                            const item = document.createElement('div');
-                            item.className = 'account-item';
-                            item.dataset.uid = c._uid;
-                            item.style.borderLeft = `3px solid ${sessColor}`;
+                        sessionsMap[session][system][zone]
+                            .sort((a, b) => (a.p.order || 0) - (b.p.order || 0))
+                            .forEach(({ c, p }) => {
+                                const multi = c.placements.length > 1;
 
-                            // Empresa
-                            const empColor = empresas.find(e => e.name === c.name)?.color || 'var(--border-color)';
-                            const empTextColor = getContrastColor(empColor);
+                                const item = document.createElement('div');
+                                item.className = 'account-item';
+                                item.dataset.uid = c._uid;
+                                item.dataset.pid = p.id;
+                                item.style.borderLeft = `3px solid ${sessColor}`;
 
-                            // Avatar del inversor
-                            const inv = inversores.find(i => i.name === c.investor);
-                            let avatarHtml;
-                            if (inv && inv.avatar) {
-                                avatarHtml = `<div class="acc-avatar" title="${inv.name}"><img src="${inv.avatar}" alt="${inv.name}" style="width:100%;height:100%;object-fit:cover;"></div>`;
-                            } else if (c.investor) {
-                                avatarHtml = `<div class="acc-avatar" title="${c.investor}">${c.investor.charAt(0).toUpperCase()}</div>`;
-                            } else {
-                                avatarHtml = `<div class="acc-avatar"></div>`;
-                            }
+                                // Empresa
+                                const empColor = empresas.find(e => e.name === c.name)?.color || 'var(--border-color)';
+                                const empTextColor = getContrastColor(empColor);
 
-                            // % actual
-                            const actualVal = Number(c.actual) || 0;
-                            const actualColor = actualVal > 0 ? colores.pos : (actualVal < 0 ? colores.neg : 'var(--text-muted)');
+                                // Avatar del inversor
+                                const inv = inversores.find(i => i.name === c.investor);
+                                let avatarHtml;
+                                if (inv && inv.avatar) {
+                                    avatarHtml = `<div class="acc-avatar" title="${inv.name}"><img src="${inv.avatar}" alt="${inv.name}" style="width:100%;height:100%;object-fit:cover;"></div>`;
+                                } else if (c.investor) {
+                                    avatarHtml = `<div class="acc-avatar" title="${c.investor}">${c.investor.charAt(0).toUpperCase()}</div>`;
+                                } else {
+                                    avatarHtml = `<div class="acc-avatar"></div>`;
+                                }
 
-                            // Modalidad (con el color definido en Modalidades)
-                            let modHtml = '';
-                            if (c.modality) {
-                                const modBg = getModColor(c.modality);
-                                const modFg = getContrastColor(modBg);
-                                const modStyle = modBg === 'transparent'
-                                    ? 'background:#e2e8f0; color:#1a202c;'
-                                    : `background-color:${modBg}; color:${modFg};`;
-                                modHtml = `<span class="acc-mod" style="${modStyle}" title="Modalidad">${c.modality}</span>`;
-                            }
+                                // % actual
+                                const actualVal = Number(c.actual) || 0;
+                                const actualColor = actualVal > 0 ? colores.pos : (actualVal < 0 ? colores.neg : 'var(--text-muted)');
 
-                            // Disminución máxima, riesgo USD y riesgo %
-                            const hasLimit = c.dailyLimit !== null && c.dailyLimit !== undefined && c.dailyLimit !== '';
-                            const riskUsd = (Number(c.capital) || 0) * (Number(c.risk) || 0) / 100;
+                                // Modalidad (con el color definido en Modalidades)
+                                let modHtml = '';
+                                if (c.modality) {
+                                    const modBg = getModColor(c.modality);
+                                    const modFg = getContrastColor(modBg);
+                                    const modStyle = modBg === 'transparent'
+                                        ? 'background:#e2e8f0; color:#1a202c;'
+                                        : `background-color:${modBg}; color:${modFg};`;
+                                    modHtml = `<span class="acc-mod" style="${modStyle}" title="Modalidad">${c.modality}</span>`;
+                                }
 
-                            // Total del día
-                            const dailyVal = Number(c.dailyActual) || 0;
-                            const dailyBg = dailyVal > 0 ? colores.pos : (dailyVal < 0 ? colores.neg : 'var(--check-bg)');
-                            const dailyColor = dailyVal !== 0 ? '#ffffff' : 'var(--text-muted)';
-                            const dailyText = dailyVal > 0 ? `▲ ${dailyVal.toFixed(1)}%` : (dailyVal < 0 ? `▼ ${Math.abs(dailyVal).toFixed(1)}%` : '0.0%');
+                                // Disminución máxima y riesgo (USD y %) resaltado en rojo
+                                const hasLimit = c.dailyLimit !== null && c.dailyLimit !== undefined && c.dailyLimit !== '';
+                                const riskUsd = (Number(c.capital) || 0) * (Number(c.risk) || 0) / 100;
+                                const riskHtml = c.risk
+                                    ? `<span class="acc-risk on" title="Riesgo USD / Riesgo %"><span>${getCurrencyStr(riskUsd)}</span><span>${getSmartPercentStr(c.risk)}</span></span>`
+                                    : `<span class="acc-risk"></span>`;
 
-                            item.innerHTML = `
-                                ${avatarHtml}
-                                <span class="acc-name" style="background-color:${empColor}; color:${empTextColor}; padding:2px 4px; border-radius:3px;">${c.name}<sup>${c.id}</sup></span>
-                                <span class="acc-cap">${getCurrencyStr(c.capital)}</span>
-                                <span class="acc-actual" style="color:${actualColor};">${getPercentStr(actualVal, 1)}</span>
-                                ${modHtml}
-                                <span class="acc-news" title="Noticia">${c.news ? '📰' : ''}</span>
-                                <span class="acc-limit" title="Disminución máxima diaria">${hasLimit ? getSmartPercentStr(c.dailyLimit) : ''}</span>
-                                <span class="acc-risk-usd" title="Riesgo USD">${c.risk ? getCurrencyStr(riskUsd) : ''}</span>
-                                <span class="acc-risk-pct" title="Riesgo %">${c.risk ? getSmartPercentStr(c.risk) : ''}</span>
-                                <div class="acc-daily" style="background:${dailyBg}; color:${dailyColor};" title="Registrar rendimiento">${dailyText}</div>
-                            `;
+                                // Total del día (único por cuenta, igual en todas sus ubicaciones)
+                                const dailyVal = Number(c.dailyActual) || 0;
+                                const dailyBg = dailyVal > 0 ? colores.pos : (dailyVal < 0 ? colores.neg : 'var(--check-bg)');
+                                const dailyColor = dailyVal !== 0 ? '#ffffff' : 'var(--text-muted)';
+                                const dailyText = dailyVal > 0 ? `▲ ${dailyVal.toFixed(1)}%` : (dailyVal < 0 ? `▼ ${Math.abs(dailyVal).toFixed(1)}%` : '0.0%');
 
-                            item.querySelector('.acc-daily').onclick = (e) => {
-                                e.stopPropagation();
-                                const idx = cuentas.findIndex(acc => acc._uid === c._uid);
-                                openDailyEditModal(idx);
-                            };
+                                item.innerHTML = `
+                                    ${avatarHtml}
+                                    <span class="acc-name" style="background-color:${empColor}; color:${empTextColor}; padding:2px 4px; border-radius:3px;">${c.name}<sup>${c.id}</sup></span>
+                                    <span class="acc-cap">${getCurrencyStr(c.capital)}</span>
+                                    <span class="acc-actual" style="color:${actualColor};">${getPercentStr(actualVal, 1)}</span>
+                                    ${modHtml}
+                                    <span class="acc-news" title="Noticia">${c.news ? '📰' : ''}</span>
+                                    <span class="acc-limit" title="Disminución máxima diaria">${hasLimit ? getSmartPercentStr(c.dailyLimit) : ''}</span>
+                                    ${riskHtml}
+                                    <div class="acc-daily" style="background:${dailyBg}; color:${dailyColor};" title="Registrar rendimiento">${dailyText}</div>
+                                    <button class="acc-remove ${multi ? '' : 'off'}" title="Quitar solo de esta zona (la cuenta no se elimina)">✕</button>
+                                `;
 
-                            accountsContainer.appendChild(item);
-                        });
+                                item.querySelector('.acc-daily').onclick = (e) => {
+                                    e.stopPropagation();
+                                    const idx = cuentas.findIndex(acc => acc._uid === c._uid);
+                                    openDailyEditModal(idx);
+                                };
+
+                                if (multi) {
+                                    item.querySelector('.acc-remove').onclick = (e) => {
+                                        e.stopPropagation();
+                                        c.placements = c.placements.filter(x => x.id !== p.id);
+                                        syncPlacementStrings(c);
+                                        guardarYRenderizar();
+                                    };
+                                }
+
+                                accountsContainer.appendChild(item);
+                            });
 
                         zoneDiv.appendChild(accountsContainer);
                         zonesContainer.appendChild(zoneDiv);
-                    }
+                    });
                     
                     systemDiv.appendChild(zonesContainer);
                     systemsContainer.appendChild(systemDiv);
-                }
+                });
                 
                 sessionDiv.appendChild(systemsContainer);
                 treeContainer.appendChild(sessionDiv);
-            }
+            });
 
             container.appendChild(treeContainer);
 
-            // Inicializar SortableJS en cada contenedor de cuentas
+            // SortableJS: mover = cambiar de ubicación; Ctrl + arrastrar = agregar otra ubicación a la MISMA cuenta
             document.querySelectorAll('.tree-accounts').forEach(accContainer => {
                 new Sortable(accContainer, {
                     group: 'shared',
@@ -983,41 +1080,47 @@
                     ghostClass: 'sortable-ghost',
                     chosenClass: 'sortable-chosen',
                     onEnd: function(evt) {
-                        // Manejo del Ctrl para duplicar
                         const originalEvent = evt.originalEvent;
                         const isCtrl = originalEvent ? (originalEvent.ctrlKey || originalEvent.metaKey) : false;
 
-                        const uid = evt.item.dataset.uid;
-                        const toZone = evt.to.dataset.zone;
-                        const toSystem = evt.to.dataset.system;
-                        const toSession = evt.to.dataset.session;
+                        const acc = cuentas.find(c => c._uid === evt.item.dataset.uid);
+                        const pid = evt.item.dataset.pid;
+                        if (!acc) { renderAlertPanel(); return; }
 
-                        const accIndex = cuentas.findIndex(c => c._uid === uid);
-                        if (accIndex === -1) return;
+                        const target = {
+                            session: evt.to.dataset.session,
+                            system: evt.to.dataset.system,
+                            zone: evt.to.dataset.zone
+                        };
+                        const same = q => q.session === target.session && q.system === target.system && q.zone === target.zone;
+                        const moved = acc.placements.find(q => q.id === pid);
+                        const alreadyThere = acc.placements.find(q => q.id !== pid && same(q));
 
                         if (isCtrl) {
-                            // Duplicar
-                            const newAcc = JSON.parse(JSON.stringify(cuentas[accIndex]));
-                            newAcc._uid = Math.random().toString(36).substr(2, 9);
-                            newAcc.session = toSession;
-                            newAcc.system = toSystem;
-                            newAcc.zone = toZone;
-                            newAcc.order = 999; // Al final
-                            cuentas.push(newAcc);
-                        } else {
-                            // Mover
-                            cuentas[accIndex].session = toSession;
-                            cuentas[accIndex].system = toSystem;
-                            cuentas[accIndex].zone = toZone;
+                            // Copia: solo una nueva entrada en Hoy, la cuenta sigue siendo una sola
+                            if (!alreadyThere && !(moved && same(moved))) {
+                                acc.placements.push({ id: genId(), session: target.session, system: target.system, zone: target.zone, order: 999 });
+                            }
+                        } else if (moved) {
+                            if (alreadyThere) {
+                                acc.placements = acc.placements.filter(q => q.id !== pid); // ya estaba allí: se fusionan
+                            } else {
+                                Object.assign(moved, target);
+                            }
                         }
 
-                        // Actualizar el orden de los elementos en el contenedor destino
-                        Array.from(evt.to.children).forEach((child, idx) => {
-                            const childUid = child.dataset.uid;
-                            const acc = cuentas.find(c => c._uid === childUid);
-                            if (acc) acc.order = idx;
-                        });
+                        // Orden dentro de cada lista (no se reordena si fue una copia a otra zona)
+                        if (!(isCtrl && evt.from !== evt.to)) {
+                            const reorder = cont => Array.from(cont.children).forEach((child, idx) => {
+                                const a = cuentas.find(c => c._uid === child.dataset.uid);
+                                const pl = a && a.placements.find(q => q.id === child.dataset.pid);
+                                if (pl) pl.order = idx;
+                            });
+                            reorder(evt.to);
+                            if (evt.from !== evt.to) reorder(evt.from);
+                        }
 
+                        syncPlacementStrings(acc);
                         guardarYRenderizar();
                     }
                 });
@@ -2007,6 +2110,11 @@
             }
 
             c[campo] = valor;
+            if (campo === 'session' || campo === 'system' || campo === 'zone') {
+                c.placements = buildPlacements(c);
+                syncPlacementStrings(c);
+                if (c[campo] !== valor) rerenderTable = true;
+            }
             localStorage.setItem('misCuentasPro', JSON.stringify(cuentas));
 
             if (campo === 'capital' || campo === 'risk') {
